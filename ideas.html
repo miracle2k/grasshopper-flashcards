@@ -568,6 +568,37 @@
   .row.highlighted .path { color: var(--color-text-info); font-weight: 600; }
   .row.highlighted .pill { background: var(--color-background-warning); color: var(--color-text-warning); }
 
+  /* count badge — overlay annotation on a branch row showing item/branch count */
+  .row { position: relative; }
+  .count-badge {
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    margin-left: 8px;
+    min-width: 18px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: var(--color-background-warning);
+    color: var(--color-text-warning);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
+    opacity: 0;
+    transform: translateY(-2px) scale(.7);
+    transition: opacity 220ms ease, transform 220ms cubic-bezier(.2,.7,.2,1);
+    flex: 0 0 auto;
+  }
+  .count-badge.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .count-badge.success {
+    background: var(--color-background-success);
+    color: var(--color-text-success);
+  }
+
   /* nested-style items row sits one indent below its folder row */
   .row.row-items {
     line-height: 1.7;
@@ -1069,6 +1100,7 @@ const LESSONS = [
       { tree: { '{0;0}':['a'],'{0;1}':['b'],'{0;2}':['c'],'{0;3}':['d'] }, ok: false, fb: 'That\'s a graft — splits one branch into many.' },
       { tree: { '{0}': ['a','b','c','d'] }, ok: false, fb: 'Reverse always changes order (unless it was a palindrome).' },
     ],
+    reveal: { transform: 'reverse' },
   },
 
   /* ---------- THE REVEAL: GRAFT ---------- */
@@ -1146,6 +1178,7 @@ const LESSONS = [
       { tree: { '{0}':['a','c','d'], '{1}':['b'] }, ok: false, fb: 'Flatten doesn\'t split items between branches; it gathers them all into one.' },
       { tree: { '{0;0}':['a','b','c','d'] }, ok: false, fb: 'Flatten lifts back to {0} — no inner depth survives.' },
     ],
+    reveal: { transform: 'flatten' },
   },
   {
     id: 'L14', tier: 2, topic: 'flatten', mechanic: 'multiple-choice',
@@ -1159,6 +1192,7 @@ const LESSONS = [
       { label: '8', ok: false, fb: 'No items appear or disappear.' },
     ],
     cols: 4,
+    reveal: { transform: 'flatten', badge: 'item-count' },
   },
 
   /* ---------- GRAFT+FLATTEN SYMMETRY ---------- */
@@ -1261,6 +1295,7 @@ const LESSONS = [
       { tree: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] }, ok: false, fb: 'Trim modifies the paths.' },
       { tree: { '{}':['a','b','c'] }, ok: false, fb: 'Trim leaves at least one digit; it doesn\'t produce empty paths.' },
     ],
+    reveal: { transform: 'trim' },
   },
 
   /* ---------- DEBUG (REVERSE-ENGINEER THE NODE) ---------- */
@@ -1326,6 +1361,7 @@ const LESSONS = [
       { label: '9', ok: false, fb: 'Closer to a sum-of-squares — not what was asked.' },
     ],
     cols: 4,
+    reveal: { badge: 'item-count' },
   },
   {
     id: 'L27', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
@@ -1339,6 +1375,7 @@ const LESSONS = [
       { label: '5', ok: false, fb: 'Five lines are drawn, but two are pure folders (no items of their own).' },
     ],
     cols: 4,
+    reveal: { badge: 'branch-count' },
   },
 
   /* ---------- PREDICT VARIETY ---------- */
@@ -1352,6 +1389,7 @@ const LESSONS = [
       { tree: { '{0;0}':['a','b'],'{0;1}':['c','d'] }, ok: false, fb: 'That\'s "partition" not graft.' },
       { tree: { '{0}':['a','b','c','d'] }, ok: false, fb: 'Graft always adds a level of depth.' },
     ],
+    reveal: { transform: 'graft' },
   },
 
   /* ---------- SEQUENCE: DOUBLE NODES ---------- */
@@ -1411,6 +1449,7 @@ const LESSONS = [
       { tree: { '{0}':['b','d'] },     ok: false, fb: 'That would be keeping <em>odd</em> indices.' },
       { tree: { '{0}':['a','b','c','d','e'] }, ok: false, fb: 'Cull removes items; the branch shrinks.' },
     ],
+    reveal: { transform: 'cullEven' },
   },
 
   /* ---------- COMPOUND RECOGNISE ---------- */
@@ -1529,14 +1568,19 @@ function setFeedback(card, ok, html) {
 /**
  * Wire a choice button to the resolve-with-retry pattern.
  * Wrong: mark+disable that button only, leave others active so the user can retry.
- * Right: lock everything in.
+ * Right: lock everything in, then optionally run a reveal animation.
+ *
+ * onCorrect (optional): callback fired once on the first correct click — used to
+ * trigger the tree-morph + count-badge reveal. Reveal deliberately waits for the
+ * correct answer (matches retry-on-wrong: wrong answers don't end the card).
  */
-function wireChoice(btn, wrap, card, ok, fb) {
+function wireChoice(btn, wrap, card, ok, fb, onCorrect) {
   btn.addEventListener('click', () => {
     if (ok) {
       wrap.querySelectorAll('button').forEach(b => b.disabled = true);
       btn.classList.add('correct');
       setFeedback(card, true, fb);
+      if (typeof onCorrect === 'function') onCorrect();
     } else {
       btn.disabled = true;
       btn.classList.add('wrong');
@@ -1545,35 +1589,208 @@ function wireChoice(btn, wrap, card, ok, fb) {
   });
 }
 
+/* ============================================================
+   REVEAL — show the operation happening, not just feedback text
+   ============================================================ */
+
+/**
+ * Add small count badges to every branch row in an outline container.
+ *
+ * mode:
+ *   'item-count'   — badge shows item count for each branch (folder rows skipped).
+ *   'branch-count' — badge shows the number of leaf branches under each folder
+ *                    AND a "1" on each leaf branch itself, so counting is verifiable.
+ * Badges animate in with a slight stagger.
+ */
+function addCountBadges(outlineEl, mode, opts = {}) {
+  if (!outlineEl) return;
+  // Clear any previous badges (e.g. on style-toggle re-render — safety only)
+  outlineEl.querySelectorAll('.count-badge').forEach(b => b.remove());
+
+  // Build a map: path -> items (null for folder rows). We need the same data the
+  // outline was built from. The simplest path is to walk the DOM: every .row has
+  // a data-path. Folder rows are .row-folder; items rows are .row-items. In
+  // 'inline' style there are only folder rows that may also hold pills.
+  // For an item row, count its pills. For a folder-only row (no matching items
+  // row, no pills inline) — that's a structural folder.
+  const folderRows = [...outlineEl.querySelectorAll('.row-folder')];
+  const itemsByPath = new Map();
+  outlineEl.querySelectorAll('.row-items').forEach(r => itemsByPath.set(r.dataset.path, r));
+  // In inline style, pills live on the folder row directly — detect those too.
+  const inlinePillsByPath = new Map();
+  folderRows.forEach(fr => {
+    const pills = fr.querySelector(':scope > .pills');
+    if (pills) inlinePillsByPath.set(fr.dataset.path, pills);
+  });
+
+  // Determine, per path, whether it's a leaf branch (holds items) or folder-only.
+  const allPaths = folderRows.map(r => r.dataset.path);
+  const isLeafBranch = (p) => itemsByPath.has(p) || inlinePillsByPath.has(p);
+  const leafPaths = allPaths.filter(isLeafBranch);
+
+  // Helper: a folder path's "descendant leaf count" — how many leaf branches sit
+  // strictly inside it. Path comparison is textual on the {a;b;c} form: a leaf
+  // {0;1} is a descendant of folder {0}.
+  function descendantLeafCount(folderPath) {
+    const prefix = folderPath.slice(0, -1) + ';'; // "{0}" -> "{0;"
+    return leafPaths.filter(p => p.startsWith(prefix)).length;
+  }
+
+  let delayMs = 0;
+  const STAGGER = 60;
+
+  function appendBadge(targetRow, text, opts2 = {}) {
+    const b = document.createElement('span');
+    b.className = 'count-badge' + (opts2.success ? ' success' : '');
+    b.textContent = text;
+    targetRow.appendChild(b);
+    const d = delayMs;
+    delayMs += STAGGER;
+    requestAnimationFrame(() => setTimeout(() => b.classList.add('show'), d));
+    return b;
+  }
+
+  for (const fr of folderRows) {
+    const path = fr.dataset.path;
+    const itemsRow = itemsByPath.get(path);
+    const inlinePills = inlinePillsByPath.get(path);
+    const isLeaf = isLeafBranch(path);
+
+    if (mode === 'item-count') {
+      if (isLeaf) {
+        // Count pills (excluding any prior badges)
+        const target = itemsRow || fr;
+        const pillCount = target.querySelectorAll('.pill').length;
+        appendBadge(target, String(pillCount), { success: !!opts.successOnLeaf });
+      }
+    } else if (mode === 'branch-count') {
+      if (isLeaf) {
+        const target = itemsRow || fr;
+        appendBadge(target, '1');
+      } else {
+        // pure folder — show how many leaf branches it contains
+        const n = descendantLeafCount(path);
+        if (n > 0) appendBadge(fr, String(n));
+      }
+    }
+  }
+}
+
+/**
+ * Reveal a tree transform on a card. Morphs the input outline into the output
+ * outline using flipReplace, then (optionally) annotates the result with badges.
+ *
+ *   host       — the wrapping div that contains the input outline as its
+ *                last child. We replace its outline child with the rendered
+ *                output tree and run a FLIP on the pills.
+ *   outputTree — the post-transform tree to morph to.
+ *   opts.badge — 'item-count' | 'branch-count' (optional).
+ */
+function revealTransform(host, outputTree, opts = {}) {
+  if (!host) return;
+  // Reveal hosts wrap the outline in a dedicated .reveal-slot so flipReplace can
+  // safely wipe-and-replace without nuking sibling labels.
+  let slot = host.querySelector(':scope > .reveal-slot');
+  if (!slot) {
+    const outline = host.querySelector('.outline');
+    if (!outline) return;
+    slot = document.createElement('div');
+    slot.className = 'reveal-slot';
+    outline.parentNode.insertBefore(slot, outline);
+    slot.appendChild(outline);
+  }
+  const oldOutline = slot.querySelector('.outline');
+  const compact = oldOutline ? oldOutline.classList.contains('compact') : true;
+
+  // If we're going to badge with item-count, briefly annotate the INPUT branches
+  // first ("2", "3", "1") so the arithmetic on the output ("6") makes visual
+  // sense. Skip when the input is already a single branch — nothing to add up.
+  const preBadge = opts.badge === 'item-count'
+    && oldOutline
+    && oldOutline.querySelectorAll('.row-folder').length > 1;
+  const morphDelay = preBadge ? 420 : 0;
+
+  if (preBadge) addCountBadges(oldOutline, 'item-count');
+
+  setTimeout(() => {
+    const newOutline = renderOutline(outputTree, { compact });
+    flipReplace(slot, newOutline);
+    if (opts.badge) {
+      setTimeout(() => addCountBadges(newOutline, opts.badge, { successOnLeaf: true }), 380);
+    }
+  }, morphDelay);
+}
+
+/**
+ * Static count-only reveal: no morph, just annotate the existing input outline.
+ * Used for L26 / L27 where the question is "count what's there".
+ */
+function revealCountOnly(host, mode) {
+  if (!host) return;
+  const outline = host.querySelector('.outline');
+  if (!outline) return;
+  addCountBadges(outline, mode);
+}
+
 function renderMC(card, L) {
+  // Wrap any input outline in a known host so reveals can find/replace it.
+  let revealHost = null;
   if (L.tree && Object.keys(L.tree).length) {
-    card.appendChild(renderOutline(L.tree, { compact: true }));
+    revealHost = document.createElement('div');
+    revealHost.dataset.role = 'reveal-host';
+    revealHost.appendChild(renderOutline(L.tree, { compact: true }));
+    card.appendChild(revealHost);
   }
   if (L.leftTree && L.rightTree) {
     card.appendChild(renderBeforeAfter(L.leftTree, L.rightTree, { leftLabel:'Stream A', rightLabel:'Stream B', arrow:'+' }));
   }
   const wrap = document.createElement('div');
   wrap.className = 'choices cols-' + (L.cols || 2);
+  const onCorrect = makeRevealCallback(L, revealHost);
   for (const c of L.choices) {
     const btn = document.createElement('button');
     btn.innerHTML = c.label;
-    wireChoice(btn, wrap, card, c.ok, c.fb);
+    wireChoice(btn, wrap, card, c.ok, c.fb, c.ok ? onCorrect : null);
     wrap.appendChild(btn);
   }
   card.appendChild(wrap);
 }
 
+/**
+ * Returns a one-shot callback that runs the lesson's declared reveal — either a
+ * tree morph (lesson has L.reveal.transform naming a NODES op + L.tree/L.input)
+ * or a static count-badge annotation. No-op if the lesson declares no reveal.
+ */
+function makeRevealCallback(L, host) {
+  if (!L.reveal || !host) return null;
+  let done = false;
+  return () => {
+    if (done) return; done = true;
+    const r = L.reveal;
+    const inputTree = L.tree || L.input;
+    if (r.transform && NODES[r.transform] && inputTree) {
+      const out = NODES[r.transform](inputTree);
+      revealTransform(host, out, { badge: r.badge });
+    } else if (r.badge) {
+      revealCountOnly(host, r.badge);
+    }
+  };
+}
+
 /* --- predict-output: input outline + choice outlines --- */
 function renderPredict(card, L) {
-  card.appendChild(labelled('Input', renderOutline(L.input, { compact: true })));
+  const inputBlock = labelled('Input', renderOutline(L.input, { compact: true }));
+  inputBlock.dataset.role = 'reveal-host';
+  card.appendChild(inputBlock);
   const wrap = document.createElement('div');
   wrap.className = 'choices';
   wrap.style.gridTemplateColumns = '1fr';
+  const onCorrect = makeRevealCallback(L, inputBlock);
   for (const opt of L.options) {
     const btn = document.createElement('button');
     btn.className = 'choice-outline';
     btn.appendChild(renderOutline(opt.tree, { compact: true }));
-    wireChoice(btn, wrap, card, opt.ok, opt.fb);
+    wireChoice(btn, wrap, card, opt.ok, opt.fb, opt.ok ? onCorrect : null);
     wrap.appendChild(btn);
   }
   card.appendChild(wrap);
