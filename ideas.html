@@ -389,6 +389,68 @@
     margin-bottom: 4px;
   }
 
+  /* variant chooser — segmented control for switching mechanics on one card */
+  .variant-chooser {
+    display: inline-flex;
+    background: var(--color-background-secondary);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+    align-self: flex-start;
+    margin-bottom: -4px;
+  }
+  .variant-chooser button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .variant-chooser button[aria-pressed="true"] {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  /* reroll button — dynamic-input lessons */
+  button.reroll {
+    appearance: none;
+    align-self: flex-start;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-secondary);
+    color: var(--color-text-secondary);
+    padding: 5px 12px;
+    border-radius: var(--border-radius-md);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  button.reroll:hover { background: var(--color-background-info); color: var(--color-text-info); }
+
+  /* place-build: drop-here-to-create-new-branch zone */
+  .new-branch-zone {
+    border: 1px dashed var(--color-border-primary);
+    border-radius: var(--border-radius-md);
+    padding: 10px 12px;
+    text-align: center;
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+    font-style: italic;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .new-branch-zone.over {
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+    border-color: var(--color-text-info);
+  }
+
   /* multiple-choice buttons */
   .choices {
     display: grid; gap: 8px;
@@ -756,6 +818,24 @@
       lesson is just appending to the <code>LESSONS</code> array.
     </p>
 
+    <h2>Concept-card extensions</h2>
+    <p>Two optional fields generalise the registry without subclassing:</p>
+    <ul>
+      <li><strong><code>variants: [{ label, mechanic, …overrides }]</code></strong> — the
+        same concept presented through multiple mechanics on one card. A
+        segmented chooser switches between them; only the body re-renders.
+        See <strong>L08</strong>: "Place into slots" vs. "Build the tree".</li>
+      <li><strong><code>generate: () =&gt; ({ input, options, … })</code></strong> — fresh inputs
+        each render. The card gains a <em>🎲 New example</em> button that
+        re-rolls. Use when the lesson is the operation, not the specific
+        letters. See <strong>L33</strong>.</li>
+    </ul>
+    <p>
+      The two combine: a card can have variants where one variant is dynamic
+      and another is static. Both live in the same lesson object — minimal
+      ceremony, maximum reuse.
+    </p>
+
     <h2>What's still wishful</h2>
     <ul>
       <li>FLIP animation between tree states (here for sandbox, not yet on every card).</li>
@@ -1118,15 +1198,31 @@ const LESSONS = [
     cols: 4,
   },
   {
-    id: 'L08', tier: 2, topic: 'graft', mechanic: 'place-items',
+    id: 'L08', tier: 2, topic: 'graft',
     title: 'Place after graft',
-    prompt: 'A <code>Graft</code> turns this 2-item branch into 2 single-item branches. Drag each item from the input into the branch where it lands.',
-    hint: 'Graft keeps order: the first item gets the first new path.',
-    input: { '{0}': ['x','y'] },
-    branches: [
-      { path: '{0;0}', expect: ['x'] },
-      { path: '{0;1}', expect: ['y'] },
+    mechanic: 'place-items', // default shown in head tag
+    variants: [
+      {
+        label: 'Place into slots',
+        mechanic: 'place-items',
+        prompt: 'A <code>Graft</code> turns this 2-item branch into 2 single-item branches. Drag each item from the input into the branch where it lands.',
+        hint: 'Graft keeps order: the first item gets the first new path.',
+        input: { '{0}': ['x','y'] },
+        branches: [
+          { path: '{0;0}', expect: ['x'] },
+          { path: '{0;1}', expect: ['y'] },
+        ],
+      },
+      {
+        label: 'Build the tree',
+        mechanic: 'place-build',
+        prompt: 'A <code>Graft</code> runs on this branch. Drop each item into the "new branch" zone — graft puts every item in its <em>own</em> fresh branch.',
+        hint: 'Order matters: drop items in the same order they appear in the input.',
+        input: { '{0}': ['x','y'] },
+        goal: 'graft',
+      },
     ],
+    note: 'Two variants of the same concept. "Place into slots" gives you the target structure; "Build the tree" makes you construct it from scratch — a harder version once the easy one clicks.',
   },
   {
     id: 'L09', tier: 2, topic: 'graft', mechanic: 'place-items',
@@ -1441,15 +1537,34 @@ const LESSONS = [
   /* ---------- ONE-DRAWER MORE ---------- */
   {
     id: 'L33', tier: 2, topic: 'one-drawer', mechanic: 'predict-output',
-    title: 'Cull alternates',
-    prompt: 'Cull (keep even indices) runs on this list. Pick the output.',
-    input: { '{0}':['a','b','c','d','e'] },
-    options: [
-      { tree: { '{0}':['a','c','e'] }, ok: true,  fb: 'Right. Indices 0, 2, 4 survive: a, c, e.' },
-      { tree: { '{0}':['b','d'] },     ok: false, fb: 'That would be keeping <em>odd</em> indices.' },
-      { tree: { '{0}':['a','b','c','d','e'] }, ok: false, fb: 'Cull removes items; the branch shrinks.' },
-    ],
+    title: 'Cull alternates (dynamic)',
+    prompt: '<code>Cull</code> with pattern <code>true,false</code> runs on this list — it keeps items at even indices and drops items at odd indices. Pick the output.',
     reveal: { transform: 'cullEven' },
+    /* Each render produces a fresh input list and recomputes the options. */
+    generate: () => {
+      const alphabet = 'abcdefghijklmn'.split('');
+      const len = 4 + Math.floor(Math.random() * 4); // 4-7
+      const items = alphabet.slice(0, len);
+      const input = { '{0}': items };
+      const correct = { '{0}': items.filter((_, i) => i % 2 === 0) };
+      const odd     = { '{0}': items.filter((_, i) => i % 2 === 1) };
+      const unchanged = { '{0}': items };
+      const opts = [
+        { tree: correct, ok: true,
+          fb: `Right. Indices 0, 2, 4… survive: ${correct['{0}'].join(', ')}.` },
+        { tree: odd, ok: false,
+          fb: 'That would be keeping <em>odd</em> indices (1, 3, 5…).' },
+        { tree: unchanged, ok: false,
+          fb: 'Cull removes items; the output branch is shorter than the input.' },
+      ];
+      // shuffle option order so the correct one isn't always first
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return { input, options: opts };
+    },
+    note: 'Dynamic input demo. The lesson is the operation, not the specific letters — so we regenerate fresh letters every render. "🎲 New example" reshuffles.',
   },
 
   /* ---------- COMPOUND RECOGNISE ---------- */
@@ -1489,11 +1604,23 @@ const LESSONS = [
    6. LESSON RENDERERS — one per mechanic
    ============================================================ */
 
+/**
+ * Concept-card framework.
+ *
+ * A lesson may declare:
+ *   - variants: [{ label, mechanic, ...fieldsToOverride }]  → segmented chooser
+ *   - generate: () => ({ input, options, branches, ... })   → fresh inputs each render
+ *
+ * The body re-renders on variant switch and on "New example", so dynamic inputs
+ * are first-class and the same concept can be presented through multiple mechanics
+ * on a single card.
+ */
 function lessonCard(L) {
   const card = document.createElement('div');
   card.className = 'card';
   card.dataset.id = L.id;
 
+  // ---- HEAD (stable across variants) ----
   const head = document.createElement('div');
   head.className = 'card-head';
   head.innerHTML = `
@@ -1504,56 +1631,108 @@ function lessonCard(L) {
     <div class="meta">
       <span class="tag tier-${L.tier}">Tier ${L.tier}</span>
       <span class="tag">${escapeHTML(L.topic)}</span>
-      <span class="tag">${escapeHTML(L.mechanic)}</span>
+      <span class="tag" data-role="mechanic-tag">${escapeHTML(L.mechanic)}</span>
     </div>`;
   card.appendChild(head);
   const badge = head.querySelector('.id-badge');
   badge.addEventListener('click', () => toggleSelection(L.id));
   if (selectedIds.has(L.id)) badge.classList.add('selected');
 
-  const prompt = document.createElement('div');
-  prompt.className = 'prompt';
-  prompt.innerHTML = L.prompt;
-  card.appendChild(prompt);
-
-  // mechanic-specific body
-  switch (L.mechanic) {
-    case 'multiple-choice':
-    case 'recognise-shape':
-    case 'recognise-index':
-    case 'recognise-paths':
-      renderMC(card, L); break;
-    case 'predict-output':
-      renderPredict(card, L); break;
-    case 'choose-node':
-      renderChooseNode(card, L); break;
-    case 'sequence':
-      renderSequence(card, L); break;
-    case 'place-items':
-      renderPlace(card, L); break;
-    case 'tap-rows':
-      renderTapRows(card, L); break;
+  // ---- VARIANT CHOOSER ----
+  const variants = L.variants || [{}];
+  let varIdx = 0;
+  if (variants.length > 1) {
+    const chooser = document.createElement('div');
+    chooser.className = 'variant-chooser';
+    variants.forEach((v, i) => {
+      const b = document.createElement('button');
+      b.textContent = v.label || `Variant ${i+1}`;
+      b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+      b.addEventListener('click', () => {
+        varIdx = i;
+        chooser.querySelectorAll('button').forEach((cb, j) =>
+          cb.setAttribute('aria-pressed', j === varIdx ? 'true' : 'false'));
+        renderBody();
+      });
+      chooser.appendChild(b);
+    });
+    card.appendChild(chooser);
   }
 
-  if (L.hint) {
-    const hint = document.createElement('div');
-    hint.className = 'hint';
-    hint.innerHTML = 'Hint — ' + L.hint;
-    card.appendChild(hint);
-  }
+  // ---- BODY (re-rendered on variant switch / new example) ----
+  const body = document.createElement('div');
+  body.dataset.role = 'body';
+  body.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
+  card.appendChild(body);
 
-  const fb = document.createElement('div');
-  fb.className = 'feedback';
-  fb.dataset.role = 'feedback';
-  card.appendChild(fb);
+  function renderBody() {
+    body.innerHTML = '';
+    // resolve effective lesson = base ∪ variant override ∪ dynamic gen
+    let eff = { ...L, ...variants[varIdx] };
+    if (eff.generate) {
+      const fresh = eff.generate();
+      eff = { ...eff, ...fresh };
+    }
+    // keep the mechanic tag in head in sync with the active variant
+    const mechTag = head.querySelector('[data-role=mechanic-tag]');
+    if (mechTag) mechTag.textContent = eff.mechanic;
 
-  if (L.note) {
-    const note = document.createElement('div');
-    note.className = 'hint';
-    note.style.fontStyle = 'italic';
-    note.innerHTML = '✎ design note — ' + L.note;
-    card.appendChild(note);
+    // prompt
+    const prompt = document.createElement('div');
+    prompt.className = 'prompt';
+    prompt.innerHTML = eff.prompt;
+    body.appendChild(prompt);
+
+    // mechanic-specific body
+    switch (eff.mechanic) {
+      case 'multiple-choice':
+      case 'recognise-shape':
+      case 'recognise-index':
+      case 'recognise-paths':
+        renderMC(body, eff); break;
+      case 'predict-output':
+        renderPredict(body, eff); break;
+      case 'choose-node':
+        renderChooseNode(body, eff); break;
+      case 'sequence':
+        renderSequence(body, eff); break;
+      case 'place-items':
+        renderPlace(body, eff); break;
+      case 'place-build':
+        renderPlaceBuild(body, eff); break;
+      case 'tap-rows':
+        renderTapRows(body, eff); break;
+    }
+
+    if (eff.hint) {
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.innerHTML = 'Hint — ' + eff.hint;
+      body.appendChild(hint);
+    }
+
+    const fb = document.createElement('div');
+    fb.className = 'feedback';
+    fb.dataset.role = 'feedback';
+    body.appendChild(fb);
+
+    if (eff.generate) {
+      const reroll = document.createElement('button');
+      reroll.className = 'reroll';
+      reroll.innerHTML = '🎲 New example';
+      reroll.addEventListener('click', renderBody);
+      body.appendChild(reroll);
+    }
+
+    if (eff.note) {
+      const note = document.createElement('div');
+      note.className = 'hint';
+      note.style.fontStyle = 'italic';
+      note.innerHTML = '✎ design note — ' + eff.note;
+      body.appendChild(note);
+    }
   }
+  renderBody();
 
   return card;
 }
@@ -1995,6 +2174,157 @@ function renderPlace(card, L) {
 }
 
 /* --- tap-rows: tap multiple rows, check on a confirm --- */
+/* --- place-build: build the output tree by dropping items into a "new branch" zone --- */
+/* Goal-driven: the lesson declares L.goal = 'graft' (each item in its own branch). */
+function renderPlaceBuild(card, L) {
+  // INPUT outline — pills are draggable
+  const inputLabel = document.createElement('div');
+  inputLabel.className = 'ba-label';
+  inputLabel.textContent = 'Input';
+  card.appendChild(inputLabel);
+
+  const inputOutline = renderOutline(L.input, { compact: false });
+  card.appendChild(inputOutline);
+  inputOutline.querySelectorAll('.pill').forEach(p => {
+    p.classList.add('drag');
+    p.dataset.item = p.textContent;
+    p.dataset.origin = 'input';
+    attachDrag(p);
+  });
+  const tray = inputOutline;
+
+  const arrow = document.createElement('div');
+  arrow.style.cssText = 'text-align:center; color:var(--color-text-quaternary); font-size:18px; margin:6px 0 2px;';
+  arrow.textContent = '↓';
+  card.appendChild(arrow);
+
+  const outLabel = document.createElement('div');
+  outLabel.className = 'ba-label';
+  outLabel.textContent = 'Build the output (one item per branch)';
+  card.appendChild(outLabel);
+
+  // Container for branches the user creates
+  const built = document.createElement('div');
+  built.className = 'outline';
+  built.style.minHeight = '40px';
+  card.appendChild(built);
+
+  // Drop zone for creating a new branch
+  const newZone = document.createElement('div');
+  newZone.className = 'new-branch-zone';
+  newZone.textContent = '+ drop here to start a new branch';
+  card.appendChild(newZone);
+
+  // State: ordered list of items placed (1 per new branch in graft)
+  const placed = [];
+
+  function check() {
+    if (tray.querySelectorAll('.pill.drag').length > 0) return;
+    // Expected output depends on goal
+    const items = [];
+    for (const arr of Object.values(L.input)) items.push(...arr);
+    if (L.goal === 'graft') {
+      const ok = placed.length === items.length &&
+                 placed.every((it, i) => it === items[i]);
+      if (ok) setFeedback(card, true,
+        'Correct — each item now lives in its own branch, in the original order. That\'s graft.');
+      else if (placed.length === items.length)
+        setFeedback(card, false,
+          'All items placed, but the order doesn\'t match graft. Graft keeps the original sequence: first item → first new branch.');
+    }
+  }
+
+  function renderBuilt() {
+    built.innerHTML = '';
+    if (placed.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'color:var(--color-text-tertiary); font-size:12px; padding:6px; font-style:italic;';
+      empty.textContent = '(no branches yet)';
+      built.appendChild(empty);
+      return;
+    }
+    // synthesize a tree { '{0;0}': [item0], '{0;1}': [item1], ... }
+    const tree = {};
+    placed.forEach((it, i) => { tree['{0;' + i + '}'] = [it]; });
+    const out = renderOutline(tree);
+    // unwrap so we just transplant rows into our `.outline` container
+    while (out.firstChild) built.appendChild(out.firstChild);
+  }
+  renderBuilt();
+
+  function depositItem(item) {
+    placed.push(item);
+    // remove the input pill
+    const src = tray.querySelector(`.pill[data-item="${CSS.escape(item)}"]`);
+    if (src) src.remove();
+    renderBuilt();
+    check();
+  }
+
+  // HTML5 DnD on the new-branch zone
+  newZone.addEventListener('dragenter', () => newZone.classList.add('over'));
+  newZone.addEventListener('dragover',  e => { e.preventDefault(); newZone.classList.add('over'); });
+  newZone.addEventListener('dragleave', () => newZone.classList.remove('over'));
+  newZone.addEventListener('drop', e => {
+    e.preventDefault();
+    newZone.classList.remove('over');
+    const item = e.dataTransfer && e.dataTransfer.getData('item');
+    if (item) depositItem(item);
+  });
+
+  // Shared touch/HTML5 drag (mirror of renderPlace.attachDrag, tightened)
+  function attachDrag(pill) {
+    pill.draggable = true;
+    pill.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('item', pill.dataset.item);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    let drag = null;
+    pill.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') return;
+      drag = { startX:e.clientX, startY:e.clientY, ghost:null };
+      pill.setPointerCapture(e.pointerId);
+    });
+    pill.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (!drag.ghost) {
+        const r = pill.getBoundingClientRect();
+        const g = pill.cloneNode(true);
+        g.classList.add('flying');
+        g.style.left = r.left + 'px';
+        g.style.top  = r.top  + 'px';
+        g.style.width = r.width + 'px';
+        document.body.appendChild(g);
+        drag.ghost = g;
+        drag.dx = e.clientX - r.left;
+        drag.dy = e.clientY - r.top;
+        pill.classList.add('ghost');
+      }
+      drag.ghost.style.left = (e.clientX - drag.dx) + 'px';
+      drag.ghost.style.top  = (e.clientY - drag.dy) + 'px';
+      // highlight zone if over
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const zone = el && el.closest('.new-branch-zone');
+      newZone.classList.toggle('over', zone === newZone);
+    });
+    pill.addEventListener('pointerup', e => {
+      if (!drag) return;
+      if (drag.ghost) drag.ghost.remove();
+      pill.classList.remove('ghost');
+      newZone.classList.remove('over');
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const zone = el && el.closest('.new-branch-zone');
+      if (zone === newZone) depositItem(pill.dataset.item);
+      drag = null;
+    });
+    pill.addEventListener('pointercancel', () => {
+      if (drag && drag.ghost) drag.ghost.remove();
+      pill.classList.remove('ghost');
+      drag = null;
+    });
+  }
+}
+
 function renderTapRows(card, L) {
   const tree = L.tree;
   const wrap = renderOutline(tree, { compact: false });
