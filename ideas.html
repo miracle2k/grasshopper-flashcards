@@ -434,6 +434,64 @@
   }
   button.reroll:hover { background: var(--color-background-info); color: var(--color-text-info); }
 
+  /* input-mode bar — shown when a lesson has BOTH a fixed default input and a generator */
+  .input-mode-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px 10px;
+    background: var(--color-background-secondary);
+    border-radius: var(--border-radius-md);
+    font-size: 12px;
+  }
+  .input-mode-bar .mode-label {
+    color: var(--color-text-tertiary);
+  }
+  .mode-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-family: var(--font-mono);
+  }
+  .mode-tag.default {
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+  }
+  .mode-tag.random {
+    background: var(--color-background-warning);
+    color: var(--color-text-warning);
+  }
+  .input-mode-bar .actions {
+    margin-left: auto;
+    display: flex; gap: 4px;
+  }
+  .input-mode-bar button {
+    appearance: none;
+    background: transparent;
+    border: 1px solid var(--color-border-secondary);
+    color: var(--color-text-secondary);
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .input-mode-bar button:hover {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+  .input-mode-bar button.primary {
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+    border-color: transparent;
+  }
+  .input-mode-bar button.primary:hover {
+    background: var(--color-background-info);
+  }
+
   /* place-build: drop-here-to-create-new-branch zone */
   .new-branch-zone {
     border: 1px dashed var(--color-border-primary);
@@ -857,27 +915,39 @@
     </p>
 
     <h2>Concept-card extensions</h2>
-    <p>Two optional fields generalise the registry without subclassing:</p>
+    <p>Three optional fields generalise the registry without subclassing:</p>
     <ul>
+      <li><strong>Fixed input</strong> (<code>input:</code>, <code>tree:</code>,
+        <code>before:</code> + <code>after:</code> etc.) — the hand-picked
+        introductory example. Tagged <span class="mode-tag default">Default</span>
+        in the input-mode bar.</li>
+      <li><strong><code>generate: () =&gt; ({ input, options, … })</code></strong> —
+        randomized practice. When present alongside a fixed input, the card
+        opens on Default and 🎲 switches to <span class="mode-tag random">Random</span>;
+        ↺ returns to Default. When present alone, the card is permanently Random.</li>
       <li><strong><code>variants: [{ label, mechanic, …overrides }]</code></strong> — the
-        same concept presented through multiple mechanics on one card. A
-        segmented chooser switches between them; only the body re-renders.
-        See <strong>L08</strong>: "Place into slots" vs. "Build the tree".</li>
-      <li><strong><code>generate: () =&gt; ({ input, options, … })</code></strong> — fresh inputs
-        each render. The card gains a <em>🎲 New example</em> button that
-        re-rolls. Use when the lesson is the operation, not the specific
-        letters. See <strong>L33</strong>.</li>
+        same concept presented through multiple <em>real</em> mechanics on one
+        card. A segmented chooser switches between them; only the body
+        re-renders. Used <strong>only</strong> when the alternate is a
+        genuinely different proof of understanding (e.g. predict-output gets
+        a drag-build companion). NOT used for trivial costume-changes like
+        "tap the number 6" vs "drag the number 6".</li>
     </ul>
     <p>
-      The two combine — and they're meant to. The shared generator runs once
-      per card and is cached across variant switches, so flipping between
-      "Pick the result" and "Build the result" keeps the same random input;
-      only the 🎲 button re-rolls (for all variants at once).
+      The two input modes and the variants combine. The generator's output is
+      cached per card, so switching variant reuses the same input; only 🎲
+      re-rolls (for all variants at once).
     </p>
     <p>
-      <strong>See L51 (Graft — three ways)</strong> for the canonical demo: one concept,
-      three output mechanics (multiple choice, drag-build, drag-place),
-      shared randomized input.
+      <strong>Canonical demos:</strong>
+      <strong>L15</strong> — choose-node with default/random toggle (same answer, varied inputs).
+      <strong>L51</strong> — three output mechanics on one concept.
+      <strong>L33</strong>, <strong>L49</strong> — generator-only (no fixed default).
+    </p>
+    <p>
+      <strong>Lessons that stay hand-picked on purpose:</strong>
+      matching arithmetic (the numbers ARE the rule), sequence (composition stories work better hand-picked),
+      and all practical SVG lessons L40-L50 (visual is bound to specific input).
     </p>
 
     <h2>What's still wishful</h2>
@@ -1345,17 +1415,9 @@ const LESSONS = [
     ],
     note: 'Two variants of the same concept. "Place into slots" gives you the target structure; "Build the tree" makes you construct it from scratch — a harder version once the easy one clicks.',
   },
-  {
-    id: 'L09', tier: 2, topic: 'graft', mechanic: 'place-items',
-    title: 'Graft of three',
-    prompt: 'A <code>Graft</code> runs on this 3-item branch. Drag each item into its new branch.',
-    input: { '{0}': ['p','q','r'] },
-    branches: [
-      { path: '{0;0}', expect: ['p'] },
-      { path: '{0;1}', expect: ['q'] },
-      { path: '{0;2}', expect: ['r'] },
-    ],
-  },
+  /* L09 (Graft of three) removed — pure duplicate of L08's variants and
+     subsumed by L51's dynamic showcase. Kept the slot empty rather than
+     renumbering so referenced IDs in commit history stay stable. */
   {
     id: 'L10', tier: 3, topic: 'graft', mechanic: 'choose-node',
     title: 'One branch to many',
@@ -1417,6 +1479,7 @@ const LESSONS = [
     id: 'L15', tier: 3, topic: 'symmetry', mechanic: 'choose-node',
     title: 'Undo this graft',
     prompt: 'A graft put each item on its own branch. Which single node undoes it back to one branch?',
+    // DEFAULT example (the original hand-picked input)
     before: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
     after:  { '{0}':['a','b','c'] },
     options: ['Flatten','Trim','Sort'],
@@ -1426,6 +1489,9 @@ const LESSONS = [
       Trim:    'Trim would also work here — both erase that extra level. Flatten is the more general answer.',
       Sort:    'Sort never removes a level; it only reorders items within branches.',
     },
+    // RANDOM mode: pick a fresh grafted tree of varying size; Flatten is always the answer
+    generate: genChooseNode({ inputGen: () => inputGens.graftedList(2, 4), answer: 'flatten' }),
+    note: 'First lesson to use the input-mode framework: opens on the DEFAULT example; 🎲 produces fresh grafted inputs where Flatten is still the answer. This is the "vary the input, fix the answer" pattern that drives rote of the rule.',
   },
   {
     id: 'L16', tier: 3, topic: 'symmetry', mechanic: 'sequence',
@@ -2481,20 +2547,44 @@ function lessonCard(L) {
   body.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
   card.appendChild(body);
 
-  /* Per-card cache of the generator's last output, so switching variant
-     reuses the SAME random input. Only the 🎲 button re-rolls. */
+  /* Input-mode state for lessons that declare both a fixed `input:` (DEFAULT
+     starter example) AND a `generate:` (random practice).
+       - 'default'  → use the fixed example (DEFAULT tag)
+       - 'random'   → use a generated example (RANDOM tag, 🎲 reshuffles)
+       - 'static'   → no generator at all (no bar)
+       - 'gen-only' → only generator, no fixed default (always RANDOM)
+     Open on 'default' when both are available; otherwise on whatever's possible. */
+  const hasGen = !!L.generate;
+  const hasFixed = !!(L.input || L.tree || L.before || L.leftTree);
+  let inputMode = hasGen
+    ? (hasFixed ? 'default' : 'gen-only')
+    : 'static';
   let genCache = null;
+
   function renderBody(opts = {}) {
     body.innerHTML = '';
+    if (opts.mode) inputMode = opts.mode;
+
     // resolve effective lesson = base ∪ variant override
     let eff = { ...L, ...variants[varIdx] };
-    if (eff.generate) {
+
+    // Apply generator only when we're actually in a random mode.
+    if (eff.generate && (inputMode === 'random' || inputMode === 'gen-only')) {
       if (opts.reroll || !genCache) genCache = eff.generate();
       eff = { ...eff, ...genCache };
     }
+
     // keep the mechanic tag in head in sync with the active variant
     const mechTag = head.querySelector('[data-role=mechanic-tag]');
     if (mechTag) mechTag.textContent = eff.mechanic;
+
+    // input-mode bar (only when there's something to switch between, or when
+    // there's only a generator — in which case it's purely informational + reroll)
+    if (hasGen) appendInputModeBar(body, inputMode, {
+      onRandom:  () => renderBody({ mode: 'random',  reroll: true }),
+      onDefault: () => { genCache = null; renderBody({ mode: 'default' }); },
+      canDefault: hasFixed,
+    });
 
     // prompt
     const prompt = document.createElement('div');
@@ -2563,13 +2653,9 @@ function lessonCard(L) {
     fb.dataset.role = 'feedback';
     body.appendChild(fb);
 
-    if (eff.generate) {
-      const reroll = document.createElement('button');
-      reroll.className = 'reroll';
-      reroll.innerHTML = '🎲 New example';
-      reroll.addEventListener('click', () => renderBody({ reroll: true }));
-      body.appendChild(reroll);
-    }
+    /* 🎲 New example button moved to the input-mode bar at the top of the body.
+       Cards that have a generator but no fixed input still get a "Random" tag
+       up there with the same reroll affordance. */
 
     if (eff.note) {
       const note = document.createElement('div');
@@ -2582,6 +2668,127 @@ function lessonCard(L) {
   renderBody();
 
   return card;
+}
+
+/* ============================================================
+   INPUT-MODE BAR + GENERATOR HELPERS
+   ============================================================ */
+
+/** Renders the DEFAULT / RANDOM indicator + actions at the top of a card body. */
+function appendInputModeBar(body, mode, { onRandom, onDefault, canDefault }) {
+  const bar = document.createElement('div');
+  bar.className = 'input-mode-bar';
+  const tag = (mode === 'default')
+    ? '<span class="mode-tag default">Default</span>'
+    : '<span class="mode-tag random">Random</span>';
+  const desc = (mode === 'default')
+    ? 'Fixed introductory example.'
+    : 'Randomly generated — same rule, new input.';
+  bar.innerHTML = `<span class="mode-label">Input: ${tag} ${desc}</span><div class="actions"></div>`;
+  const actions = bar.querySelector('.actions');
+
+  if (mode === 'random' && canDefault) {
+    const back = document.createElement('button');
+    back.textContent = '↺ Default';
+    back.addEventListener('click', onDefault);
+    actions.appendChild(back);
+  }
+  const re = document.createElement('button');
+  re.textContent = (mode === 'random') ? '🎲 Reshuffle' : '🎲 Random';
+  re.className = 'primary';
+  re.addEventListener('click', onRandom);
+  actions.appendChild(re);
+
+  body.appendChild(bar);
+}
+
+/** Random helpers used by lesson generators. */
+const ALPHABET = 'abcdefghijklmnop'.split('');
+function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+function randAlpha(n, startIdx = 0) { return ALPHABET.slice(startIdx, startIdx + n); }
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Tree shapes commonly used by lesson generators. */
+const inputGens = {
+  flatList: (min = 3, max = 6) => ({ '{0}': randAlpha(randInt(min, max)) }),
+  scrambledList: (min = 3, max = 5) => {
+    let items;
+    // try a few times to guarantee NOT already-sorted (so Sort produces a visible change)
+    for (let attempt = 0; attempt < 6; attempt++) {
+      items = shuffle(randAlpha(randInt(min, max)));
+      const sorted = items.slice().sort();
+      if (items.join() !== sorted.join()) break;
+    }
+    return { '{0}': items };
+  },
+  graftedList: (min = 3, max = 5) => {
+    const items = randAlpha(randInt(min, max));
+    return Object.fromEntries(items.map((it, i) => [`{0;${i}}`, [it]]));
+  },
+  multiBranchTree: (branches = null, perBranchMin = 1, perBranchMax = 3) => {
+    const bCount = branches || randInt(2, 3);
+    const tree = {};
+    let idx = 0;
+    for (let b = 0; b < bCount; b++) {
+      const n = randInt(perBranchMin, perBranchMax);
+      tree[`{${b}}`] = randAlpha(n, idx);
+      idx = (idx + n) % ALPHABET.length;
+    }
+    return tree;
+  },
+  nestedMulti: () => {
+    const bCount = randInt(2, 3);
+    const tree = {};
+    let idx = 0;
+    for (let b = 0; b < bCount; b++) {
+      const sub = randInt(1, 2);
+      for (let s = 0; s < sub; s++) {
+        const n = randInt(1, 2);
+        tree[`{${b};${s}}`] = randAlpha(n, idx);
+        idx = (idx + n) % ALPHABET.length;
+      }
+    }
+    return tree;
+  },
+  sharedPrefixTree: () => {
+    // {0;0;0}, {0;0;1}, {0;0;2} … always share leading 0;0
+    const n = randInt(2, 4);
+    const tree = {};
+    for (let i = 0; i < n; i++) tree[`{0;0;${i}}`] = [ALPHABET[i]];
+    return tree;
+  },
+};
+
+/** Generator helper for choose-node lessons where the answer is a single known
+ *  NODES op and the input/output is just (random input, NODES[answer](input)). */
+function genChooseNode({ inputGen, answer, transform }) {
+  const fn = transform || ((input) => NODES[answer.toLowerCase()](input));
+  return () => {
+    const input = inputGen();
+    return { before: input, after: fn(input) };
+  };
+}
+
+/** Generator helper for predict-output lessons. distractorFns: array of
+ *  (input, correct) => tree. The first option is always correct. */
+function genPredict({ inputGen, transform, correctFb, distractorFns, shuffleOpts = true }) {
+  return () => {
+    const input = inputGen();
+    const correct = transform(input);
+    const distractors = distractorFns.map(d => d(input, correct));
+    const opts = [
+      { tree: correct, ok: true, fb: typeof correctFb === 'function' ? correctFb(input, correct) : correctFb },
+      ...distractors,
+    ];
+    return { input, options: shuffleOpts ? shuffle(opts) : opts };
+  };
 }
 
 function setFeedback(card, ok, html) {
