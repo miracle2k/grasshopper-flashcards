@@ -568,6 +568,54 @@
   .row.highlighted .path { color: var(--color-text-info); font-weight: 600; }
   .row.highlighted .pill { background: var(--color-background-warning); color: var(--color-text-warning); }
 
+  /* nested-style items row sits one indent below its folder row */
+  .row.row-items {
+    line-height: 1.7;
+    min-height: 20px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+  }
+  .row.row-items .pills { margin-left: 0; }
+  .row.row-items .drop { margin-left: 0; }
+
+  /* outline-style segmented toggle */
+  .style-toggle {
+    display: inline-flex;
+    background: var(--color-background-secondary);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .style-toggle button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--color-text-tertiary);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    line-height: 1.2;
+  }
+  .style-toggle button[aria-pressed="true"] {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .style-toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 12px;
+  }
+
   /* notes / about */
   .prose {
     font-size: 14px;
@@ -593,6 +641,14 @@
   <button role="tab" data-view="applets" aria-selected="false">Applets</button>
   <button role="tab" data-view="notes"   aria-selected="false">Notes</button>
 </nav>
+
+<div class="style-toggle-wrap" id="style-toggle-wrap">
+  <span>Outline style</span>
+  <div class="style-toggle" id="style-toggle" role="radiogroup" aria-label="Outline style">
+    <button type="button" data-style="nested" role="radio" aria-pressed="true">Nested</button>
+    <button type="button" data-style="inline" role="radio" aria-pressed="false">Inline</button>
+  </div>
+</div>
 
 <div class="sel-bar" id="sel-bar" hidden>
   <span class="label">Selected:</span>
@@ -689,6 +745,32 @@
 /* ---------- icons ---------- */
 const ICON_FOLDER = `<svg class="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-11Z"/></svg>`;
 const ICON_FOLDER_OPEN = `<svg class="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h9A1.5 1.5 0 0 1 21 9v.5"/><path d="M3 9h17l-2 8a1.5 1.5 0 0 1-1.45 1.1H4.5A1.5 1.5 0 0 1 3 16.6V9Z"/></svg>`;
+
+/* ---------- outline style (global, persisted) ----------
+ * 'nested' (default): items live on their own row, indented one level deeper
+ *                     than their folder. Scales better at depth and matches
+ *                     the user's preferred reference design.
+ * 'inline' (legacy):  pills hang on the same line as the folder label. */
+const OUTLINE_STYLE_KEY = 'gh-flashbards.outlineStyle';
+let outlineStyle = (() => {
+  try {
+    const v = localStorage.getItem(OUTLINE_STYLE_KEY);
+    return (v === 'inline' || v === 'nested') ? v : 'nested';
+  } catch (_) { return 'nested'; }
+})();
+function setOutlineStyle(s) {
+  if (s !== 'inline' && s !== 'nested') return;
+  if (s === outlineStyle) return;
+  outlineStyle = s;
+  try { localStorage.setItem(OUTLINE_STYLE_KEY, s); } catch (_) {}
+  // re-render everything visible
+  if (typeof renderLessons === 'function') renderLessons();
+  if (typeof renderApplets === 'function') renderApplets();
+  // sync toggle UI state
+  document.querySelectorAll('#style-toggle button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.style === outlineStyle ? 'true' : 'false');
+  });
+}
 
 /* ============================================================
    1. TREE MODEL
@@ -830,43 +912,88 @@ const NODES = {
    3. OUTLINE RENDERER
    ============================================================ */
 
-/** Render a tree as an indented outline. Pure DOM out — no events. */
+/** Render a tree as an indented outline. Pure DOM out — no events.
+ *  Two visual styles are supported:
+ *    - 'inline' (legacy): pills appended to the folder row
+ *    - 'nested' (default): pills on their own indented row below the folder row
+ *  Style is taken from the global outlineStyle unless opts.style overrides it. */
 function renderOutline(tree, opts = {}) {
   const compact = opts.compact;
   const dropMap = opts.dropTargets || null; // path -> id for drop zones
   const highlightFn = opts.highlight || (() => false);
   const pillClass = opts.pillClass || '';
+  const style = opts.style || outlineStyle;
   const wrap = document.createElement('div');
   wrap.className = 'outline' + (compact ? ' compact' : '');
+  wrap.dataset.outlineStyle = style;
   const rows = expandRows(tree);
   for (const { path, items, depth } of rows) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    if (highlightFn(path)) row.classList.add('highlighted');
-    row.style.paddingLeft = (depth * 20) + 'px';
+    const hasItems = items && items.length;
+    const hasDrop = dropMap && dropMap[path];
+    const hi = highlightFn(path);
+
+    // 1) the folder/label row — always emitted
+    const folderRow = document.createElement('div');
+    folderRow.className = 'row row-folder';
+    folderRow.dataset.path = path;
+    if (hi) folderRow.classList.add('highlighted');
+    folderRow.style.paddingLeft = (depth * 20) + 'px';
     const label = document.createElement('span');
     label.className = 'path';
     label.innerHTML = ICON_FOLDER + ' <span>' + path + '</span>';
-    row.appendChild(label);
-    if (items && items.length) {
-      const pills = document.createElement('span');
-      pills.className = 'pills';
-      for (const it of items) {
-        const p = document.createElement('span');
-        p.className = 'pill ' + pillClass;
-        p.textContent = it;
-        pills.appendChild(p);
+    folderRow.appendChild(label);
+
+    if (style === 'inline') {
+      // legacy: pills/drop on the same line as the folder label
+      if (hasItems) {
+        const pills = document.createElement('span');
+        pills.className = 'pills';
+        for (const it of items) {
+          const p = document.createElement('span');
+          p.className = 'pill ' + pillClass;
+          p.textContent = it;
+          pills.appendChild(p);
+        }
+        folderRow.appendChild(pills);
       }
-      row.appendChild(pills);
+      if (hasDrop) {
+        const drop = document.createElement('span');
+        drop.className = 'drop';
+        drop.dataset.dropPath = path;
+        drop.dataset.dropId = dropMap[path];
+        folderRow.appendChild(drop);
+      }
+      wrap.appendChild(folderRow);
+    } else {
+      // nested: emit folder row, then (if pills or drop) an items row one indent deeper
+      wrap.appendChild(folderRow);
+      if (hasItems || hasDrop) {
+        const itemsRow = document.createElement('div');
+        itemsRow.className = 'row row-items';
+        itemsRow.dataset.path = path;
+        if (hi) itemsRow.classList.add('highlighted');
+        itemsRow.style.paddingLeft = ((depth + 1) * 20) + 'px';
+        if (hasItems) {
+          const pills = document.createElement('span');
+          pills.className = 'pills';
+          for (const it of items) {
+            const p = document.createElement('span');
+            p.className = 'pill ' + pillClass;
+            p.textContent = it;
+            pills.appendChild(p);
+          }
+          itemsRow.appendChild(pills);
+        }
+        if (hasDrop) {
+          const drop = document.createElement('span');
+          drop.className = 'drop';
+          drop.dataset.dropPath = path;
+          drop.dataset.dropId = dropMap[path];
+          itemsRow.appendChild(drop);
+        }
+        wrap.appendChild(itemsRow);
+      }
     }
-    if (dropMap && dropMap[path]) {
-      const drop = document.createElement('span');
-      drop.className = 'drop';
-      drop.dataset.dropPath = path;
-      drop.dataset.dropId = dropMap[path];
-      row.appendChild(drop);
-    }
-    wrap.appendChild(row);
   }
   return wrap;
 }
@@ -1652,17 +1779,29 @@ function renderTapRows(card, L) {
   const tree = L.tree;
   const wrap = renderOutline(tree, { compact: false });
   const selected = new Set();
+  // Group folder + items rows by path so a tap on either toggles the same branch.
+  // (In inline style there is only the folder row.) Folder-only rows are still
+  // tappable so lesson L24 — branches vs. folders — works.
+  const rowsByPath = new Map();
   wrap.querySelectorAll('.row').forEach(row => {
-    const path = row.querySelector('.path span').textContent;
+    const path = row.dataset.path;
+    if (!path) return;
+    if (!rowsByPath.has(path)) rowsByPath.set(path, []);
+    rowsByPath.get(path).push(row);
     row.style.cursor = 'pointer';
-    row.addEventListener('click', () => {
-      if (selected.has(path)) {
-        selected.delete(path);
-        row.style.background = '';
-      } else {
-        selected.add(path);
-        row.style.background = 'var(--color-background-info)';
-      }
+  });
+  function setRowsBg(rows, bg) { rows.forEach(r => r.style.background = bg); }
+  rowsByPath.forEach((rows, path) => {
+    rows.forEach(row => {
+      row.addEventListener('click', () => {
+        if (selected.has(path)) {
+          selected.delete(path);
+          setRowsBg(rows, '');
+        } else {
+          selected.add(path);
+          setRowsBg(rows, 'var(--color-background-info)');
+        }
+      });
     });
   });
   card.appendChild(wrap);
@@ -2060,7 +2199,18 @@ document.querySelectorAll('nav.primary button').forEach(btn => {
     const view = btn.dataset.view;
     document.querySelectorAll('nav.primary button').forEach(b => b.setAttribute('aria-selected', b === btn));
     document.querySelectorAll('.view').forEach(v => v.hidden = (v.id !== 'view-' + view));
+    // hide the style toggle on the notes view — outlines aren't shown there
+    const wrap = document.getElementById('style-toggle-wrap');
+    if (wrap) wrap.hidden = (view === 'notes');
   });
+});
+
+/* ============================================================
+   10. OUTLINE-STYLE TOGGLE WIRING
+   ============================================================ */
+document.querySelectorAll('#style-toggle button').forEach(btn => {
+  btn.setAttribute('aria-pressed', btn.dataset.style === outlineStyle ? 'true' : 'false');
+  btn.addEventListener('click', () => setOutlineStyle(btn.dataset.style));
 });
 
 </script>
