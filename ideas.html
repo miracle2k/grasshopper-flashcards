@@ -1365,6 +1365,7 @@ const LESSONS = [
     id: 'L04', tier: 2, topic: 'one-drawer', mechanic: 'predict-output',
     title: 'Reverse a list',
     prompt: 'Reverse runs on this list. Pick the output.',
+    // DEFAULT example preserved
     input: { '{0}': ['a','b','c','d'] },
     options: [
       { tree: { '{0}': ['d','c','b','a'] }, ok: true,  fb: 'Yes — items flipped end-to-end, same branch.' },
@@ -1372,6 +1373,18 @@ const LESSONS = [
       { tree: { '{0}': ['a','b','c','d'] }, ok: false, fb: 'Reverse always changes order (unless it was a palindrome).' },
     ],
     reveal: { transform: 'reverse' },
+    generate: genPredict({
+      inputGen: () => inputGens.flatList(3, 5),
+      transform: (input) => NODES.reverse(input),
+      correctFb: (input) => `Right. Reverse flips the ${input['{0}'].length} items end-to-end in the same branch.`,
+      distractorFns: [
+        // (a) grafted: split into individual branches in original order
+        (input) => NODES.graft(input),
+        // (b) identity: items unchanged
+        (input) => ({ '{0}': [...input['{0}']] }),
+      ],
+    }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs where the reverse pattern is the rule, not the specific letters.',
   },
 
   /* ---------- THE REVEAL: GRAFT ---------- */
@@ -1455,6 +1468,7 @@ const LESSONS = [
     id: 'L13', tier: 2, topic: 'flatten', mechanic: 'predict-output',
     title: 'Flatten across branches',
     prompt: 'Flatten runs. Pick the output.',
+    // DEFAULT example preserved
     input: { '{0;0}':['a','b'], '{0;1}':['c'], '{1;0}':['d'] },
     options: [
       { tree: { '{0}':['a','b','c','d'] }, ok: true, fb: 'Right. All items, in order, on one branch.' },
@@ -1462,11 +1476,29 @@ const LESSONS = [
       { tree: { '{0;0}':['a','b','c','d'] }, ok: false, fb: 'Flatten lifts back to {0} — no inner depth survives.' },
     ],
     reveal: { transform: 'flatten' },
+    generate: genPredict({
+      inputGen: () => inputGens.nestedMulti(),
+      transform: (input) => NODES.flatten(input),
+      correctFb: (input, correct) =>
+        `Right. All ${correct['{0}'].length} items, in branch order, on one branch.`,
+      distractorFns: [
+        // (a) split into two branches with some items in each
+        (input, correct) => {
+          const items = correct['{0}'];
+          const mid = Math.max(1, Math.floor(items.length / 2));
+          return { '{0}': items.slice(0, mid), '{1}': items.slice(mid) };
+        },
+        // (b) all items in a deeper path like {0;0}
+        (input, correct) => ({ '{0;0}': [...correct['{0}']] }),
+      ],
+    }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh nested inputs. The rule (collapse to one branch in order) holds across every input.',
   },
   {
     id: 'L14', tier: 2, topic: 'flatten', mechanic: 'multiple-choice',
     title: 'How many items survive flatten?',
     prompt: 'Flatten this tree. How many items does the output branch hold?',
+    // DEFAULT example preserved
     tree: { '{0;0}':['a','b'], '{0;1}':['c','d','e'], '{1;0}':['f'] },
     choices: [
       { label: '3', ok: false, fb: 'Three is the branch count, not the item count.' },
@@ -1476,6 +1508,34 @@ const LESSONS = [
     ],
     cols: 4,
     reveal: { transform: 'flatten', badge: 'item-count' },
+    generate: () => {
+      const tree = inputGens.multiBranchTree(null, 1, 3);
+      const branches = Object.values(tree);
+      const total = branches.reduce((s, b) => s + b.length, 0);
+      const branchCount = branches.length;
+      const sumExpr = branches.map(b => b.length).join(' + ');
+      // Build distractors that are all distinct from `total` and from each other.
+      const cands = [
+        { n: branchCount, fb: `${branchCount} is the branch count, not the item count.` },
+        { n: total - 1,   fb: 'Off by one — flatten doesn\'t drop any item.' },
+        { n: total + 1,   fb: 'Off by one — recount each branch.' },
+        { n: total + 2,   fb: 'Too many — no items appear from nowhere.' },
+        { n: Math.max(1, total - 2), fb: 'Too few — recount each branch.' },
+      ];
+      const seen = new Set([total]);
+      const distractors = [];
+      for (const c of cands) {
+        if (c.n > 0 && !seen.has(c.n)) { seen.add(c.n); distractors.push(c); }
+        if (distractors.length === 3) break;
+      }
+      const choices = shuffle([
+        { label: String(total), ok: true,
+          fb: `Right. Flatten preserves every item: ${sumExpr} = ${total}.` },
+        ...distractors.map(d => ({ label: String(d.n), ok: false, fb: d.fb })),
+      ]);
+      return { tree, input: tree, choices };
+    },
+    note: 'DEFAULT example preserved; 🎲 generates a fresh multi-branch tree and recomputes the four choices. The reveal still morphs the input into its flattened form and badges the item count.',
   },
 
   /* ---------- GRAFT+FLATTEN SYMMETRY ---------- */
@@ -1579,6 +1639,7 @@ const LESSONS = [
     id: 'L21', tier: 3, topic: 'paths', mechanic: 'predict-output',
     title: 'Trim by one',
     prompt: 'Trim (1) runs — it removes the last digit from each path. Pick the output.',
+    // DEFAULT example preserved
     input: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
     options: [
       { tree: { '{0}':['a','b','c'] }, ok: true, fb: 'Right. {0;n} all become {0}, items concatenated in order.' },
@@ -1586,6 +1647,19 @@ const LESSONS = [
       { tree: { '{}':['a','b','c'] }, ok: false, fb: 'Trim leaves at least one digit; it doesn\'t produce empty paths.' },
     ],
     reveal: { transform: 'trim' },
+    generate: genPredict({
+      inputGen: () => inputGens.graftedList(3, 5),
+      transform: (input) => NODES.trim(input),
+      correctFb: (input, correct) =>
+        `Right. Every {0;n} collapses to {0}; items concatenate in order (${correct['{0}'].length} total).`,
+      distractorFns: [
+        // (a) input unchanged
+        (input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, [...v]])),
+        // (b) all paths become empty {}
+        (input, correct) => ({ '{}': [...correct['{0}']] }),
+      ],
+    }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh grafted inputs of varying width. Trim (1) always collapses one level.',
   },
 
   /* ---------- DEBUG (REVERSE-ENGINEER THE NODE) ---------- */
@@ -1647,6 +1721,7 @@ const LESSONS = [
     id: 'L26', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
     title: 'Total items across all branches',
     prompt: 'How many items are in this tree in total?',
+    // DEFAULT example preserved
     tree: { '{0}':['a','b'], '{1}':['c','d','e'], '{2}':['f'] },
     choices: [
       { label: '3', ok: false, fb: '3 is the branch count, not the item count.' },
@@ -1656,11 +1731,40 @@ const LESSONS = [
     ],
     cols: 4,
     reveal: { badge: 'item-count' },
+    generate: () => {
+      const tree = inputGens.multiBranchTree(null, 1, 3);
+      const branches = Object.values(tree);
+      const total = branches.reduce((s, b) => s + b.length, 0);
+      const branchCount = branches.length;
+      const sumExpr = branches.map(b => b.length).join(' + ');
+      // Distractors all distinct from total and each other.
+      const cands = [
+        { n: branchCount, fb: `${branchCount} is the branch count, not the item count.` },
+        { n: total - 1,   fb: 'Off by one — recount each branch.' },
+        { n: total + 1,   fb: 'Off by one — recount each branch.' },
+        { n: total + 2,   fb: 'Too many — recount carefully.' },
+        { n: Math.max(1, total - 2), fb: 'Too few — recount each branch.' },
+      ];
+      const seen = new Set([total]);
+      const distractors = [];
+      for (const c of cands) {
+        if (c.n > 0 && !seen.has(c.n)) { seen.add(c.n); distractors.push(c); }
+        if (distractors.length === 3) break;
+      }
+      const choices = shuffle([
+        { label: String(total), ok: true,
+          fb: `Right. ${sumExpr} = ${total} items across the ${branchCount} branches.` },
+        ...distractors.map(d => ({ label: String(d.n), ok: false, fb: d.fb })),
+      ]);
+      return { tree, input: tree, choices };
+    },
+    note: 'DEFAULT example preserved; 🎲 generates a fresh multi-branch tree. Rote: branch-count and item-count are different — practice not confusing them.',
   },
   {
     id: 'L27', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
     title: 'Count the branches',
     prompt: 'How many branches does this tree have? (A branch is a line that holds items — not a folder-only parent.)',
+    // DEFAULT example preserved
     tree: { '{0;0}':['a','b'], '{0;1}':['c'], '{1;0}':['d','e','f'] },
     choices: [
       { label: '1', ok: false, fb: 'There are multiple branches.' },
@@ -1670,13 +1774,44 @@ const LESSONS = [
     ],
     cols: 4,
     reveal: { badge: 'branch-count' },
+    generate: () => {
+      const tree = inputGens.nestedMulti();
+      const paths = Object.keys(tree);
+      const branchCount = paths.length;
+      const itemCount = Object.values(tree).reduce((s, b) => s + b.length, 0);
+      // count folder parents (unique prefixes one level shallower)
+      const folders = new Set();
+      for (const p of paths) {
+        const parts = p.replace(/[{}]/g, '').split(';').filter(Boolean);
+        for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join(';'));
+      }
+      const totalLines = branchCount + folders.size;
+      // build distractor set: branchCount±1, itemCount, totalLines — drop dups + the correct
+      const cands = [branchCount - 1, branchCount + 1, itemCount, totalLines]
+        .filter(n => n > 0 && n !== branchCount);
+      const uniqueDistractors = [...new Set(cands)].slice(0, 3);
+      const distFb = {
+        [branchCount - 1]: 'Off by one — recount the lines that actually hold items.',
+        [branchCount + 1]: 'Off by one — one of those lines is a pure folder, not a branch.',
+        [itemCount]:       'That\'s the total item count, not the branch count.',
+        [totalLines]:      'You counted every line drawn, but some are pure folders (no items of their own).',
+      };
+      const choices = shuffle([
+        { label: String(branchCount), ok: true,
+          fb: `Right. ${branchCount} lines hold items; folder parents don't count.` },
+        ...uniqueDistractors.map(n => ({ label: String(n), ok: false, fb: distFb[n] })),
+      ]);
+      return { tree, input: tree, choices };
+    },
+    note: 'DEFAULT example preserved; 🎲 generates a fresh tree with folder parents and leaf branches. Rote: branch = line that holds items, not every line drawn.',
   },
 
   /* ---------- PREDICT VARIETY ---------- */
   {
     id: 'L28', tier: 2, topic: 'graft', mechanic: 'predict-output',
     title: 'Graft a longer list',
-    prompt: 'Graft runs on this 4-item list. Pick the output.',
+    prompt: 'Graft runs on this list. Pick the output.',
+    // DEFAULT example preserved
     input: { '{0}':['a','b','c','d'] },
     options: [
       { tree: { '{0;0}':['a'],'{0;1}':['b'],'{0;2}':['c'],'{0;3}':['d'] }, ok: true,  fb: 'Right — every item gets its own branch.' },
@@ -1684,6 +1819,26 @@ const LESSONS = [
       { tree: { '{0}':['a','b','c','d'] }, ok: false, fb: 'Graft always adds a level of depth.' },
     ],
     reveal: { transform: 'graft' },
+    generate: genPredict({
+      inputGen: () => inputGens.flatList(3, 5),
+      transform: (input) => NODES.graft(input),
+      correctFb: (input) =>
+        `Right — every one of the ${input['{0}'].length} items gets its own branch.`,
+      distractorFns: [
+        // (a) partition into pairs (groups of 2)
+        (input) => {
+          const items = input['{0}'];
+          const out = {};
+          for (let i = 0; i < items.length; i += 2) {
+            out['{0;' + (i / 2 | 0) + '}'] = items.slice(i, i + 2);
+          }
+          return out;
+        },
+        // (b) identity — no depth added
+        (input) => ({ '{0}': [...input['{0}']] }),
+      ],
+    }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs. Simpler than L51 (no variants here) — pure predict-the-graft drill.',
   },
 
   /* ---------- SEQUENCE: DOUBLE NODES ---------- */
@@ -1740,7 +1895,8 @@ const LESSONS = [
     title: 'Cull alternates (dynamic)',
     prompt: '<code>Cull</code> with pattern <code>true,false</code> runs on this list — it keeps items at even indices and drops items at odd indices. Pick the output.',
     reveal: { transform: 'cullEven' },
-    /* Each render produces a fresh input list and recomputes the options. */
+    /* Shared generator: produces input, MC options, AND the per-branch
+       survivor indices the tap-items variant needs. */
     generate: () => {
       const alphabet = 'abcdefghijklmn'.split('');
       const len = 4 + Math.floor(Math.random() * 4); // 4-7
@@ -1762,9 +1918,26 @@ const LESSONS = [
         const j = Math.floor(Math.random() * (i + 1));
         [opts[i], opts[j]] = [opts[j], opts[i]];
       }
-      return { input, options: opts };
+      // for the tap-items variant: which item indices survive cull (true,false)
+      const correctIndices = {
+        '{0}': items.map((_, i) => i).filter(i => i % 2 === 0),
+      };
+      return { input, options: opts, correctIndices };
     },
-    note: 'Dynamic input demo. The lesson is the operation, not the specific letters — so we regenerate fresh letters every render. "🎲 New example" reshuffles.',
+    variants: [
+      {
+        label: 'Pick the result (MC)',
+        mechanic: 'predict-output',
+        prompt: '<code>Cull</code> with pattern <code>true,false</code> runs on this list — it keeps items at even indices and drops items at odd indices. Pick the output.',
+      },
+      {
+        label: 'Tap survivors',
+        mechanic: 'tap-items',
+        prompt: '<code>Cull</code> with pattern <code>true,false</code> runs on this list. <strong>Tap</strong> each item that survives (the ones at even indices: 0, 2, 4 …), then press Check.',
+        hint: 'Even indices start at 0 — the first item always survives.',
+      },
+    ],
+    note: 'Dynamic input demo plus a real second mechanic. MC asks "which output?"; tap-items asks "which items?" — same rule, different question shape. 🎲 reshuffles letters and indexes; switching variants keeps the input.',
   },
 
   /* ---------- COMPOUND RECOGNISE ---------- */
@@ -2639,6 +2812,8 @@ function lessonCard(L) {
         renderPlaceBuild(body, eff); break;
       case 'tap-rows':
         renderTapRows(body, eff); break;
+      case 'tap-items':
+        renderTapItems(body, eff); break;
     }
 
     // If the lesson opts in via `colorize: true`, recolor every pill in
@@ -3439,6 +3614,66 @@ function renderTapRows(card, L) {
       if (missing.length) msg += `Missing: ${missing.map(p=>'<code>'+p+'</code>').join(', ')}. `;
       if (extra.length)   msg += `Shouldn't include: ${extra.map(p=>'<code>'+p+'</code>').join(', ')}.`;
       setFeedback(card, false, msg);
+    }
+  });
+  card.appendChild(submit);
+}
+
+/* --- tap-items: tap individual items (pills) instead of whole rows ---
+ * Used by lessons where the question is "which items survive?" — the user
+ * toggles individual pills, then presses Check. The lesson supplies:
+ *   - input: the tree to render
+ *   - correctIndices: { [path]: [i, j, ...] }  — per-branch zero-based survivors
+ * Renders one pill per item, click toggles a "kept" highlight, Check verifies.
+ */
+function renderTapItems(card, L) {
+  const tree = L.input || L.tree;
+  const wrap = renderOutline(tree, { compact: false });
+  card.appendChild(wrap);
+  const selected = new Map(); // path -> Set(indices)
+  // Walk every pill; tag it with its path+index, make clickable.
+  wrap.querySelectorAll('.row').forEach(row => {
+    const path = row.dataset.path;
+    if (!path || !tree[path]) return;
+    const pills = row.querySelectorAll('.pill');
+    pills.forEach((pill, i) => {
+      pill.style.cursor = 'pointer';
+      pill.addEventListener('click', () => {
+        if (!selected.has(path)) selected.set(path, new Set());
+        const set = selected.get(path);
+        if (set.has(i)) {
+          set.delete(i);
+          pill.classList.remove('kept');
+          pill.style.outline = '';
+        } else {
+          set.add(i);
+          pill.classList.add('kept');
+          pill.style.outline = '2px solid var(--color-border-info, #4a90e2)';
+        }
+      });
+    });
+  });
+  const submit = document.createElement('button');
+  submit.textContent = 'Check selection';
+  submit.style.cssText = 'appearance:none;border:1px solid var(--color-border-primary);background:var(--color-surface);padding:9px 12px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;align-self:flex-start;';
+  submit.addEventListener('click', () => {
+    const want = L.correctIndices;
+    // Compare per-path index sets.
+    const allPaths = new Set([...Object.keys(want), ...selected.keys()]);
+    let missing = 0, extra = 0;
+    for (const p of allPaths) {
+      const w = new Set(want[p] || []);
+      const s = selected.get(p) || new Set();
+      for (const i of w) if (!s.has(i)) missing++;
+      for (const i of s) if (!w.has(i)) extra++;
+    }
+    if (missing === 0 && extra === 0) {
+      setFeedback(card, true, 'Right — every kept item matches the cull pattern, no extras.');
+    } else {
+      const parts = [];
+      if (missing) parts.push(`${missing} missing`);
+      if (extra)   parts.push(`${extra} extra`);
+      setFeedback(card, false, `Not quite — ${parts.join(' and ')}. Cull (true,false) keeps items at even indices (0, 2, 4 …) and drops odd ones.`);
     }
   });
   card.appendChild(submit);
