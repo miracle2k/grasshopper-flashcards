@@ -556,6 +556,44 @@
     height: auto;
   }
 
+  /* practical-node visual block — sits above the outline.
+     Mirrors the .outline surface so it reads as part of the lesson body. */
+  .visual-wrap {
+    background: var(--color-background-secondary);
+    border-radius: var(--border-radius-md);
+    padding: 10px 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .visual-wrap svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  .visual-wrap svg .stroke {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .visual-wrap svg .stroke-thin {
+    fill: none;
+    stroke: var(--color-text-quaternary);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+  .visual-wrap svg text.lbl {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    fill: var(--color-text-tertiary);
+    user-select: none;
+  }
+  .visual-wrap svg .item-dot {
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+  }
+
   /* applet container */
   .applet {
     background: var(--color-surface);
@@ -1017,7 +1055,84 @@ const NODES = {
     }
     return out;
   },
+  /** Flip Matrix: transpose branches and items at the leaf level.
+   *  Treats the tree as a list of branches (insertion order) × items.
+   *  Branch i / item j becomes branch j / item i. Drops any prefix path
+   *  digits — output paths are {0}, {1}, ... — which is the standard
+   *  Grasshopper Flip Matrix behaviour at a single depth. */
+  flipMatrix(tree) {
+    const branches = Object.values(tree);
+    const out = {};
+    if (branches.length === 0) return out;
+    const maxLen = Math.max(...branches.map(b => b.length));
+    for (let j = 0; j < maxLen; j++) {
+      const row = [];
+      for (let i = 0; i < branches.length; i++) {
+        if (branches[i][j] !== undefined) row.push(branches[i][j]);
+      }
+      out['{' + j + '}'] = row;
+    }
+    return out;
+  },
 };
+
+/* ============================================================
+   2b. ITEM-LABEL COLORS
+   Stable per-label color so a pill in the outline and an element in
+   the SVG visual share the same hue. Cycles through the design-token
+   semantic colors — info / warning / success / danger — which already
+   have sensible light + dark variants and matching background tones.
+   ============================================================ */
+const ITEM_PALETTE = [
+  { fg: 'var(--color-text-info)',    bg: 'var(--color-background-info)' },
+  { fg: 'var(--color-text-warning)', bg: 'var(--color-background-warning)' },
+  { fg: 'var(--color-text-success)', bg: 'var(--color-background-success)' },
+  { fg: 'var(--color-text-danger)',  bg: 'var(--color-background-danger)' },
+];
+function itemColor(label) {
+  // Simple djb2-ish hash so equal labels always get the same swatch.
+  let h = 5381;
+  const s = String(label);
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return ITEM_PALETTE[Math.abs(h) % ITEM_PALETTE.length];
+}
+/** Apply itemColor styling to every pill inside an outline element so
+ *  the colors line up with the SVG visual above it. */
+function colorizePills(rootEl) {
+  if (!rootEl) return;
+  rootEl.querySelectorAll('.pill').forEach(p => {
+    const c = itemColor(p.textContent);
+    p.style.background = c.bg;
+    p.style.color = c.fg;
+  });
+}
+
+/* ============================================================
+   2c. SVG HELPERS
+   Tiny tagged-template-like helper for building inline SVGs with
+   namespace-aware element creation. Used by the practical-node
+   lesson visuals (Join Curves, Boundary Surface, Flip Matrix…)
+   so each colored element matches a pill in the outline below.
+   ============================================================ */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs = {}, children = []) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null) continue;
+    el.setAttribute(k, String(v));
+  }
+  for (const c of children) {
+    if (c) el.appendChild(c);
+  }
+  return el;
+}
+function svgRoot(w, h) {
+  return svgEl('svg', {
+    viewBox: `0 0 ${w} ${h}`,
+    width: w, height: h,
+    xmlns: SVG_NS,
+  });
+}
 
 /* ============================================================
    3. OUTLINE RENDERER
@@ -1598,6 +1713,284 @@ const LESSONS = [
     ],
     cols: 2,
   },
+
+  /* ============================================================
+     PRACTICAL NODES (Tier 3) — the "why graft/flatten matters" tier.
+     Each lesson shows a real Grasshopper node whose result depends on
+     the data structure of its input. Item labels are concrete (seg-1,
+     edge-N…) and most lessons include an SVG visual whose colors match
+     the pills so the consequence of choosing the wrong structure is
+     visible, not just countable.
+     ============================================================ */
+  {
+    id: 'L40', tier: 3, topic: 'practical', mechanic: 'predict-output',
+    title: 'Join Curves — one polyline, or four?',
+    prompt: 'You have four curve segments that touch end-to-end. <code>Join Curves</code> welds connected curves <em>within each branch</em>. Given this input, pick what comes out.',
+    colorize: true,
+    input: { '{0}': ['seg-1','seg-2','seg-3','seg-4'] },
+    options: [
+      // correct: still on one branch but joined into a single polyline
+      { tree: { '{0}': ['polyline'] }, ok: true,
+        fb: 'Right. All four segments share one branch, so Join welds them into a single polyline.' },
+      { tree: { '{0;0}':['seg-1'], '{0;1}':['seg-2'], '{0;2}':['seg-3'], '{0;3}':['seg-4'] }, ok: false,
+        fb: 'That structure would come from grafting <em>first</em>, then joining — each segment alone has nothing to weld to.' },
+      { tree: { '{0}': ['seg-1','seg-2','seg-3','seg-4'] }, ok: false,
+        fb: 'Join Curves <em>combines</em> touching segments; the output is shorter than the input.' },
+    ],
+    note: 'The lesson is that one-branch-of-four ≠ four-branches-of-one for any node that operates "within a branch".',
+    visual: (eff) => {
+      const w = 280, h = 120;
+      const svg = svgRoot(w, h);
+      // a 4-segment zig-zag forming an open polyline
+      const pts = [[20,80],[80,30],[140,90],[200,40],[260,80]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const label = eff.input['{0}'][i];
+        const c = itemColor(label).fg;
+        svg.appendChild(svgEl('line', {
+          x1: pts[i][0], y1: pts[i][1],
+          x2: pts[i+1][0], y2: pts[i+1][1],
+          stroke: c, class: 'stroke',
+        }));
+        // endpoint dots
+        svg.appendChild(svgEl('circle', {
+          cx: pts[i][0], cy: pts[i][1], r: 3,
+          fill: c, class: 'item-dot',
+        }));
+        // mid-label
+        const mx = (pts[i][0] + pts[i+1][0]) / 2;
+        const my = (pts[i][1] + pts[i+1][1]) / 2 - 6;
+        const t = svgEl('text', { x: mx, y: my, 'text-anchor': 'middle', class: 'lbl', fill: c });
+        t.textContent = label;
+        svg.appendChild(t);
+      }
+      // final endpoint
+      const last = pts[pts.length-1];
+      svg.appendChild(svgEl('circle', { cx: last[0], cy: last[1], r: 3, fill: 'var(--color-text-quaternary)', class: 'item-dot' }));
+      return svg;
+    },
+  },
+
+  {
+    id: 'L41', tier: 3, topic: 'practical', mechanic: 'choose-node',
+    title: 'Boundary Surface — one face from four edges',
+    prompt: 'A <code>Boundary Surface</code> needs <strong>all the closed curves for a face on one branch</strong>. Right now each edge sits on its own branch, so Boundary makes four degenerate strips instead of one rectangular face. Which node restores the structure Boundary needs?',
+    colorize: true,
+    before: { '{0;0}':['edge-N'], '{0;1}':['edge-E'], '{0;2}':['edge-S'], '{0;3}':['edge-W'] },
+    after:  { '{0}': ['edge-N','edge-E','edge-S','edge-W'] },
+    options: ['Flatten','Graft','Simplify'],
+    answer: 'Flatten',
+    feedback: {
+      Flatten:  'Right. Flatten collapses the four single-item branches back into one branch, so Boundary Surface sees all four edges together and builds one face.',
+      Graft:    'Graft would split things further — you\'d still get four separate boundary attempts.',
+      Simplify: 'Simplify only trims shared path digits; the four branches would remain four.',
+    },
+    note: 'The "restore the structure the next node expects" framing — graft\'s evil twin.',
+    visual: (eff) => {
+      const w = 280, h = 160;
+      const svg = svgRoot(w, h);
+      // rectangle whose four edges are the four colored items
+      const pad = 30;
+      const x1 = pad, y1 = 30, x2 = w - pad, y2 = h - 30;
+      const edges = [
+        { label: 'edge-N', x1, y1, x2, y2: y1, lblX: (x1+x2)/2, lblY: y1 - 8 },
+        { label: 'edge-E', x1: x2, y1, x2, y2, lblX: x2 + 18, lblY: (y1+y2)/2 + 3 },
+        { label: 'edge-S', x1, y1: y2, x2, y2, lblX: (x1+x2)/2, lblY: y2 + 14 },
+        { label: 'edge-W', x1, y1, x2: x1, y2, lblX: x1 - 18, lblY: (y1+y2)/2 + 3 },
+      ];
+      // faint fill hint of the would-be surface
+      svg.appendChild(svgEl('rect', {
+        x: x1, y: y1, width: x2-x1, height: y2-y1,
+        fill: 'var(--color-background-tertiary)', opacity: 0.6,
+        rx: 2,
+      }));
+      for (const e of edges) {
+        const c = itemColor(e.label).fg;
+        svg.appendChild(svgEl('line', {
+          x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2,
+          stroke: c, class: 'stroke',
+        }));
+        const t = svgEl('text', { x: e.lblX, y: e.lblY, 'text-anchor': 'middle', class: 'lbl', fill: c });
+        t.textContent = e.label;
+        svg.appendChild(t);
+      }
+      return svg;
+    },
+  },
+
+  {
+    id: 'L42', tier: 3, topic: 'practical', mechanic: 'predict-output',
+    title: 'Flip Matrix — rows become columns',
+    prompt: '<code>Flip Matrix</code> transposes the tree: branch i / item j swaps to branch j / item i. The input has 3 branches of 4 items. Pick the output.',
+    colorize: true,
+    input: {
+      '{0}': ['col-A','col-B','col-C','col-D'],
+      '{1}': ['col-A','col-B','col-C','col-D'],
+      '{2}': ['col-A','col-B','col-C','col-D'],
+    },
+    reveal: { transform: 'flipMatrix' },
+    options: [
+      { tree: NODES.flipMatrix({
+          '{0}': ['col-A','col-B','col-C','col-D'],
+          '{1}': ['col-A','col-B','col-C','col-D'],
+          '{2}': ['col-A','col-B','col-C','col-D'],
+        }), ok: true,
+        fb: 'Right. 3 branches × 4 items becomes 4 branches × 3 items. Every column of the input becomes a row of the output.' },
+      { tree: { '{0}':['col-A','col-A','col-A','col-B','col-B','col-B','col-C','col-C','col-C','col-D','col-D','col-D'] }, ok: false,
+        fb: 'That\'s flatten, not flip. Flip preserves the rectangular structure — it just swaps the axes.' },
+      { tree: {
+          '{0}': ['col-A','col-B','col-C','col-D'],
+          '{1}': ['col-A','col-B','col-C','col-D'],
+          '{2}': ['col-A','col-B','col-C','col-D'],
+        }, ok: false,
+        fb: 'Unchanged — but flip always swaps branches with items unless the input was already square <em>and</em> symmetric.' },
+    ],
+    note: 'A 3×4 grid is the killer demo because the output is visibly the wrong shape (4×3) — you can\'t miss the transposition.',
+    visual: (eff) => {
+      const w = 280, h = 130;
+      const svg = svgRoot(w, h);
+      // Draw two grids side by side: input (3 rows × 4 cols) → output (4 rows × 3 cols).
+      // Cells in the INPUT are colored by ROW (branch). Cells in the OUTPUT are colored
+      // by COLUMN (which, post-flip, is what becomes the row). Same labels match same colors.
+      const cellW = 18, cellH = 14, gap = 2;
+      function grid(ox, oy, rows, cols, colorBy /* 'row'|'col' */, labelsByRow) {
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const label = labelsByRow[r][c];
+            const swatch = itemColor(colorBy === 'row' ? ('row-' + (r+1)) : label);
+            svg.appendChild(svgEl('rect', {
+              x: ox + c * (cellW + gap),
+              y: oy + r * (cellH + gap),
+              width: cellW, height: cellH,
+              rx: 2, fill: swatch.bg, stroke: swatch.fg, 'stroke-width': 1,
+            }));
+          }
+        }
+      }
+      const inLabels = [
+        ['col-A','col-B','col-C','col-D'],
+        ['col-A','col-B','col-C','col-D'],
+        ['col-A','col-B','col-C','col-D'],
+      ];
+      // input grid (3 rows, 4 cols), color by item (column)
+      grid(12, 30, 3, 4, 'col', inLabels);
+      const lblIn = svgEl('text', { x: 12 + (4*(cellW+gap))/2 - gap/2, y: 22, 'text-anchor': 'middle', class: 'lbl' });
+      lblIn.textContent = 'before (3 × 4)';
+      svg.appendChild(lblIn);
+
+      // arrow
+      const ax = 162;
+      svg.appendChild(svgEl('text', { x: ax, y: 70, 'text-anchor': 'middle',
+        'font-size': 18, fill: 'var(--color-text-quaternary)' },
+        [(() => { const t = document.createElementNS(SVG_NS,'tspan'); t.textContent='→'; return t; })()]));
+
+      // output grid (4 rows, 3 cols) — same labels but transposed
+      const outLabels = [
+        ['col-A','col-A','col-A'],
+        ['col-B','col-B','col-B'],
+        ['col-C','col-C','col-C'],
+        ['col-D','col-D','col-D'],
+      ];
+      grid(180, 30, 4, 3, 'col', outLabels);
+      const lblOut = svgEl('text', { x: 180 + (3*(cellW+gap))/2 - gap/2, y: 22, 'text-anchor': 'middle', class: 'lbl' });
+      lblOut.textContent = 'after (4 × 3)';
+      svg.appendChild(lblOut);
+      return svg;
+    },
+  },
+
+  {
+    id: 'L43', tier: 3, topic: 'practical', mechanic: 'multiple-choice',
+    title: 'Loft — what happens if you graft first?',
+    prompt: '<code>Loft</code> builds a surface that passes through a series of cross-section curves <em>within one branch</em>. You have 4 section curves on a single branch and the loft works fine. What happens if you put <code>Graft</code> in front of Loft?',
+    colorize: true,
+    tree: { '{0}': ['section-1','section-2','section-3','section-4'] },
+    choices: [
+      { label: 'One surface — graft has no effect on Loft',  ok: false,
+        fb: 'Loft is per-branch. Graft puts each section on its own branch, so Loft sees four 1-curve branches.' },
+      { label: 'Four degenerate lofts (one section each)',   ok: true,
+        fb: 'Right. After graft each branch holds a single curve, and Loft needs ≥2 curves per branch to build a surface — so you get four nothing-burgers instead of one surface.' },
+      { label: 'A taller, smoother surface',                 ok: false,
+        fb: 'Graft doesn\'t add curves — it just changes where they sit in the tree.' },
+      { label: 'An error — Loft refuses to run',             ok: false,
+        fb: 'Loft runs happily; it just produces nothing useful when each branch has fewer than two curves.' },
+    ],
+    cols: 2,
+    note: 'Same lesson as Join Curves but pushed harder — the "obvious" data shape is wrong here.',
+    reveal: { transform: 'graft' },
+    visual: (eff) => {
+      const w = 280, h = 130;
+      const svg = svgRoot(w, h);
+      // 4 horizontal-ish section curves stacked vertically — like the rib cage of a loft
+      const sections = ['section-1','section-2','section-3','section-4'];
+      const ys = [25, 55, 85, 110];
+      // faint envelope hint showing the would-be surface skin between sections
+      const env = svgEl('path', {
+        d: `M30 ${ys[0]} Q 140 ${ys[0]-8} 250 ${ys[0]} L 250 ${ys[3]} Q 140 ${ys[3]+8} 30 ${ys[3]} Z`,
+        fill: 'var(--color-background-tertiary)', opacity: 0.5,
+      });
+      svg.appendChild(env);
+      sections.forEach((label, i) => {
+        const c = itemColor(label).fg;
+        const y = ys[i];
+        // each section is a gentle ellipse-like arc
+        const amp = 6 + i * 1.5;
+        svg.appendChild(svgEl('path', {
+          d: `M30 ${y} Q 90 ${y-amp} 140 ${y} T 250 ${y}`,
+          stroke: c, class: 'stroke',
+        }));
+        const t = svgEl('text', { x: 256, y: y + 3, class: 'lbl', fill: c });
+        t.textContent = label;
+        svg.appendChild(t);
+      });
+      return svg;
+    },
+  },
+
+  {
+    id: 'L44', tier: 3, topic: 'practical', mechanic: 'choose-node',
+    title: 'Closest Point — three queries, one curve',
+    prompt: 'You want the <code>Closest Point</code> node to find, for <em>each of three query points</em>, the nearest point on a single curve. Right now both inputs sit on one branch, so the node pairs them index-by-index (3 → 3) instead of testing every query against the curve. Which node on the QUERY POINTS input makes each query a standalone job?',
+    colorize: true,
+    before: { '{0}': ['pt-A','pt-B','pt-C'] },
+    after:  { '{0;0}': ['pt-A'], '{0;1}': ['pt-B'], '{0;2}': ['pt-C'] },
+    options: ['Graft','Flatten','Simplify'],
+    answer: 'Graft',
+    feedback: {
+      Graft:    'Right. Grafting the query points puts each on its own branch. Now each branch contains 1 query, the curve branch repeats, and you get 3 independent closest-point results.',
+      Flatten:  'Flatten merges branches — these are already on one branch. It changes nothing for this input.',
+      Simplify: 'Simplify trims shared path digits; it doesn\'t add the per-query separation Closest Point needs.',
+    },
+    note: 'The matching/graft connection: graft is how you make a node run "once per item" instead of "paired by index".',
+    visual: (eff) => {
+      const w = 280, h = 130;
+      const svg = svgRoot(w, h);
+      // a wavy curve and three query points labelled pt-A, pt-B, pt-C
+      svg.appendChild(svgEl('path', {
+        d: 'M20 90 C 70 30, 130 110, 180 50 S 260 80, 270 70',
+        stroke: 'var(--color-text-secondary)', class: 'stroke',
+      }));
+      const pts = [
+        { label: 'pt-A', x: 60, y: 100, tx: 60, ty: 116, nx: 55, ny: 70 },
+        { label: 'pt-B', x: 150, y: 30, tx: 150, ty: 22, nx: 140, ny: 60 },
+        { label: 'pt-C', x: 240, y: 110, tx: 240, ty: 124, nx: 230, ny: 78 },
+      ];
+      for (const p of pts) {
+        const c = itemColor(p.label).fg;
+        // dashed projection
+        svg.appendChild(svgEl('line', {
+          x1: p.x, y1: p.y, x2: p.nx, y2: p.ny,
+          class: 'stroke-thin', stroke: c,
+        }));
+        svg.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: 4, fill: c, class: 'item-dot' }));
+        // small landing dot on the curve
+        svg.appendChild(svgEl('circle', { cx: p.nx, cy: p.ny, r: 2.5, fill: c, opacity: 0.7 }));
+        const t = svgEl('text', { x: p.tx, y: p.ty, 'text-anchor': 'middle', class: 'lbl', fill: c });
+        t.textContent = p.label;
+        svg.appendChild(t);
+      }
+      return svg;
+    },
+  },
 ];
 
 /* ============================================================
@@ -1683,6 +2076,21 @@ function lessonCard(L) {
     prompt.innerHTML = eff.prompt;
     body.appendChild(prompt);
 
+    // optional inline SVG visual — shown above the outline. Used by
+    // practical-node lessons (Join Curves, Boundary Surface, Flip Matrix…)
+    // where the geometry the labels refer to needs to be shown to make the
+    // data-structure question meaningful. The visual is a pure DOM/SVG
+    // function of eff so it re-renders on variant switch / new example.
+    if (typeof eff.visual === 'function') {
+      const v = eff.visual(eff);
+      if (v) {
+        const wrap = document.createElement('div');
+        wrap.className = 'visual-wrap';
+        wrap.appendChild(v);
+        body.appendChild(wrap);
+      }
+    }
+
     // mechanic-specific body
     switch (eff.mechanic) {
       case 'multiple-choice':
@@ -1702,6 +2110,19 @@ function lessonCard(L) {
         renderPlaceBuild(body, eff); break;
       case 'tap-rows':
         renderTapRows(body, eff); break;
+    }
+
+    // If the lesson opts in via `colorize: true`, recolor every pill in
+    // the card body so its swatch matches the SVG visual. Runs after the
+    // mechanic-specific renderer so all outlines (input, options, before/after)
+    // get colorized uniformly. Also patches a MutationObserver so reveals
+    // (which insert new outlines) get the same treatment.
+    if (eff.colorize) {
+      colorizePills(body);
+      const mo = new MutationObserver(() => colorizePills(body));
+      mo.observe(body, { childList: true, subtree: true });
+      // GC the observer when the card is removed (best-effort: tied to body lifetime)
+      body._colorizeObserver = mo;
     }
 
     if (eff.hint) {
@@ -2467,6 +2888,7 @@ const FILTERS = [
   { key: 'matching',    label: 'Matching',    match: L => L.topic === 'matching' },
   { key: 'paths',       label: 'Paths',       match: L => L.topic === 'paths' },
   { key: 'debug',       label: 'Debug',       match: L => L.topic === 'debug' },
+  { key: 'practical',   label: 'Practical nodes', match: L => L.topic === 'practical' },
 ];
 
 let activeFilter = 'all';
