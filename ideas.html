@@ -1,0 +1,2162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Grasshopper Flashbards — Idea Lab</title>
+<style>
+  :root {
+    /* design tokens — modeled on the reference style */
+    --color-background:           #fafaf7;
+    --color-background-secondary: #f1efe9;
+    --color-background-tertiary:  #e7e4dc;
+    --color-background-info:      #e3eaf6;
+    --color-background-success:   #e2efe4;
+    --color-background-danger:    #f6e3e3;
+    --color-background-warning:   #f6efe0;
+
+    --color-surface:              #ffffff;
+    --color-surface-elev:         #ffffff;
+
+    --color-text-primary:         #1f1d18;
+    --color-text-secondary:       #4a4740;
+    --color-text-tertiary:        #8a857a;
+    --color-text-quaternary:      #b6b1a6;
+    --color-text-info:            #2e57a5;
+    --color-text-success:         #2e7a45;
+    --color-text-danger:          #a23838;
+    --color-text-warning:         #8a6a1c;
+
+    --color-border-primary:       #d8d4c8;
+    --color-border-secondary:     #e2dfd5;
+    --color-border-tertiary:      #ecebe4;
+
+    --border-radius-sm: 4px;
+    --border-radius-md: 6px;
+    --border-radius-lg: 10px;
+    --border-radius-xl: 16px;
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
+
+    --shadow-card: 0 1px 2px rgba(20, 18, 12, 0.04), 0 4px 18px rgba(20, 18, 12, 0.04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background:           #1a1814;
+      --color-background-secondary: #232017;
+      --color-background-tertiary:  #2c2820;
+      --color-background-info:      #1f2c44;
+      --color-background-success:   #1c2e23;
+      --color-background-danger:    #3a2222;
+      --color-background-warning:   #3a3020;
+
+      --color-surface:              #1f1c16;
+      --color-surface-elev:         #25221b;
+
+      --color-text-primary:         #ece9df;
+      --color-text-secondary:       #c2bdb0;
+      --color-text-tertiary:        #8c8778;
+      --color-text-quaternary:      #5b574c;
+      --color-text-info:            #9ab8ee;
+      --color-text-success:         #8fc89e;
+      --color-text-danger:          #e0928f;
+      --color-text-warning:         #d9bd7c;
+
+      --color-border-primary:       #3a352a;
+      --color-border-secondary:     #2f2b22;
+      --color-border-tertiary:      #28251d;
+
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.5), 0 4px 18px rgba(0,0,0,0.3);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--color-background);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  a { color: var(--color-text-info); }
+
+  .app {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 24px 18px 96px;
+  }
+
+  /* ---------- header ---------- */
+  header.top {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 4px 4px 16px;
+  }
+  header.top h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  header.top .sub {
+    font-size: 13px;
+    color: var(--color-text-tertiary);
+  }
+
+  /* ---------- primary tabs ---------- */
+  nav.primary {
+    display: flex; gap: 4px;
+    background: var(--color-background-secondary);
+    border-radius: 999px;
+    padding: 4px;
+    margin-bottom: 18px;
+    position: sticky;
+    top: 8px;
+    z-index: 10;
+    box-shadow: var(--shadow-card);
+  }
+  nav.primary button {
+    flex: 1;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  nav.primary button[aria-selected="true"] {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  /* ---------- filter chips ---------- */
+  .filters {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .chip {
+    appearance: none;
+    border: 1px solid var(--color-border-secondary);
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+    border-color: transparent;
+  }
+
+  /* ---------- card list ---------- */
+  .card-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 720px) {
+    .card-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-lg);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-card);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .card .card-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 10px;
+  }
+  .card .title {
+    font-size: 14px; font-weight: 600;
+    color: var(--color-text-primary);
+    letter-spacing: -0.005em;
+  }
+  .card .meta {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    align-items: center;
+  }
+  .tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--color-background-secondary);
+    color: var(--color-text-tertiary);
+    text-transform: lowercase;
+  }
+  .tag.tier-1 { background: var(--color-background-info);    color: var(--color-text-info); }
+  .tag.tier-2 { background: var(--color-background-warning); color: var(--color-text-warning); }
+  .tag.tier-3 { background: var(--color-background-success); color: var(--color-text-success); }
+
+  /* visible ID badge — click to select for reference */
+  .id-badge {
+    appearance: none;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--color-background-tertiary);
+    color: var(--color-text-secondary);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 2px 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 100ms ease, color 100ms ease, border-color 100ms ease;
+  }
+  .id-badge:hover { background: var(--color-background-info); color: var(--color-text-info); }
+  .id-badge.selected {
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+    border-color: var(--color-text-info);
+  }
+
+  /* selection bar shown above lessons */
+  .sel-bar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    background: var(--color-background-info);
+    border-radius: var(--border-radius-md);
+    font-size: 12px;
+    color: var(--color-text-info);
+  }
+  .sel-bar[hidden] { display: none; }
+  .sel-bar .label {
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  .sel-bar .sel-chip {
+    font-family: var(--font-mono);
+    background: var(--color-surface);
+    color: var(--color-text-info);
+    border: 1px solid var(--color-text-info);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sel-bar .sel-chip:hover { text-decoration: line-through; }
+  .sel-bar .action {
+    appearance: none;
+    background: transparent;
+    border: 1px solid currentColor;
+    color: var(--color-text-info);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    margin-left: auto;
+  }
+  .sel-bar .action + .action { margin-left: 4px; }
+
+  .card .prompt {
+    font-size: 13.5px;
+    color: var(--color-text-secondary);
+  }
+  .card code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    background: var(--color-background-secondary);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    margin-top: 2px;
+  }
+  .feedback {
+    font-size: 13px;
+    min-height: 0;
+    transition: min-height 180ms ease;
+  }
+  .feedback.ok  { color: var(--color-text-success); }
+  .feedback.bad { color: var(--color-text-danger); }
+
+  /* ---------- outline tree ---------- */
+  .outline {
+    background: var(--color-background-secondary);
+    border-radius: var(--border-radius-md);
+    padding: 10px 12px;
+    font-size: 13px;
+    overflow-x: auto;
+  }
+  .outline.compact { padding: 8px 10px; font-size: 12.5px; }
+  .row {
+    display: flex; align-items: center;
+    line-height: 1.95;
+    white-space: nowrap;
+    min-height: 22px;
+    padding-right: 4px;
+  }
+  .row .path {
+    font-family: var(--font-mono);
+    color: var(--color-text-tertiary);
+    display: inline-flex; align-items: center; gap: 6px;
+    flex: 0 0 auto;
+  }
+  .row .pills {
+    margin-left: 10px;
+    display: inline-flex; flex-wrap: wrap; gap: 4px;
+  }
+  .row .drop {
+    margin-left: 10px;
+    display: inline-flex; align-items: center;
+    min-width: 64px; min-height: 26px;
+    border: 1px dashed var(--color-border-secondary);
+    border-radius: 4px;
+    padding: 2px 8px;
+    gap: 4px;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .row .drop.over {
+    background: var(--color-background-info);
+    border-color: var(--color-text-info);
+  }
+
+  .folder {
+    width: 14px; height: 14px;
+    display: inline-block; flex: 0 0 14px;
+    color: var(--color-text-tertiary);
+  }
+
+  .pill {
+    display: inline-flex; align-items: center;
+    padding: 1px 9px;
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: var(--font-mono);
+    user-select: none;
+    cursor: default;
+    transition: transform 200ms cubic-bezier(.2,.7,.2,1), opacity 200ms ease;
+  }
+  .pill.drag { cursor: grab; }
+  .pill.drag:active { cursor: grabbing; }
+  .pill.muted { background: var(--color-background-secondary); color: var(--color-text-tertiary); }
+  .pill.flying {
+    position: fixed;
+    z-index: 1000;
+    pointer-events: none;
+    transition: none;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+  }
+  .pill.ghost { opacity: 0; }
+  .pill.enter { opacity: 0; transform: scale(.7); }
+  .pill.enter-active { opacity: 1; transform: scale(1); }
+  .pill.exit-active { opacity: 0; transform: scale(.7); }
+
+  /* tray for draggable items */
+  .tray {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding: 8px 10px;
+    background: var(--color-background-tertiary);
+    border-radius: var(--border-radius-md);
+    min-height: 38px;
+    align-items: center;
+  }
+  .tray .pill { font-size: 13px; padding: 4px 12px; }
+  .tray-label {
+    font-size: 11px; color: var(--color-text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.04em;
+    margin-bottom: 4px;
+  }
+
+  /* multiple-choice buttons */
+  .choices {
+    display: grid; gap: 8px;
+  }
+  .choices.cols-2 { grid-template-columns: 1fr 1fr; }
+  .choices.cols-3 { grid-template-columns: repeat(3,1fr); }
+  .choices.cols-4 { grid-template-columns: repeat(4,1fr); }
+  @media (max-width: 460px) {
+    .choices.cols-3, .choices.cols-4 { grid-template-columns: 1fr 1fr; }
+  }
+  .choices button {
+    appearance: none;
+    border: 1px solid var(--color-border-secondary);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    border-radius: var(--border-radius-md);
+    padding: 9px 12px;
+    font-size: 13.5px;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: center;
+    transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+    font-weight: 500;
+  }
+  .choices button:hover { background: var(--color-background-secondary); }
+  .choices button:active { transform: scale(0.98); }
+  .choices button.correct {
+    background: var(--color-background-success);
+    color: var(--color-text-success);
+    border-color: transparent;
+  }
+  .choices button.wrong {
+    background: var(--color-background-danger);
+    color: var(--color-text-danger);
+    border-color: transparent;
+  }
+  .choices button:disabled { cursor: default; }
+
+  /* choices that contain mini outlines (predict-output) */
+  .choice-outline {
+    appearance: none;
+    border: 1px solid var(--color-border-secondary);
+    background: var(--color-surface);
+    border-radius: var(--border-radius-md);
+    padding: 8px;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    transition: border-color 120ms ease, background 120ms ease;
+  }
+  .choice-outline:hover { border-color: var(--color-text-info); }
+  .choice-outline.correct { background: var(--color-background-success); border-color: transparent; }
+  .choice-outline.wrong   { background: var(--color-background-danger);  border-color: transparent; }
+  .choice-outline .outline {
+    background: transparent;
+    padding: 0;
+  }
+
+  /* before/after layout */
+  .ba-grid {
+    display: grid;
+    grid-template-columns: 1fr 24px 1fr;
+    gap: 8px;
+    align-items: center;
+  }
+  @media (max-width: 520px) {
+    .ba-grid { grid-template-columns: 1fr; }
+    .ba-grid .arrow { transform: rotate(90deg); justify-self: center; }
+  }
+  .ba-label {
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+  }
+  .arrow {
+    color: var(--color-text-quaternary);
+    font-size: 18px;
+    text-align: center;
+  }
+
+  /* node chips */
+  .node-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    font-family: var(--font-mono);
+  }
+  .node-chip .dot {
+    width: 8px; height: 8px; border-radius: 2px;
+    background: var(--color-text-info);
+  }
+
+  /* matching visual */
+  .match-svg {
+    width: 100%;
+    height: auto;
+  }
+
+  /* applet container */
+  .applet {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-lg);
+    padding: 18px;
+    box-shadow: var(--shadow-card);
+    margin-bottom: 14px;
+  }
+  .applet h2 {
+    font-size: 15px; font-weight: 600;
+    margin: 0 0 4px;
+  }
+  .applet .blurb {
+    font-size: 13px;
+    color: var(--color-text-tertiary);
+    margin-bottom: 12px;
+  }
+  .applet-controls {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 12px;
+  }
+  .applet-controls button {
+    appearance: none;
+    border: 1px solid var(--color-border-primary);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    padding: 7px 12px;
+    border-radius: var(--border-radius-md);
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .applet-controls button:hover { background: var(--color-background-secondary); }
+  .applet-controls button.primary {
+    background: var(--color-background-info);
+    color: var(--color-text-info);
+    border-color: transparent;
+  }
+  .applet-controls .sep { width: 1px; background: var(--color-border-tertiary); margin: 0 2px; }
+
+  /* history list (sandbox) */
+  .history {
+    margin-top: 14px;
+    display: flex; flex-direction: column; gap: 4px;
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    font-family: var(--font-mono);
+  }
+  .history .step {
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  /* small util */
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .hr { height: 1px; background: var(--color-border-tertiary); margin: 6px 0; }
+
+  /* path explorer specific */
+  .path-input {
+    width: 100%;
+    appearance: none;
+    border: 1px solid var(--color-border-primary);
+    background: var(--color-surface);
+    border-radius: var(--border-radius-md);
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--color-text-primary);
+  }
+
+  .row.highlighted .path { color: var(--color-text-info); font-weight: 600; }
+  .row.highlighted .pill { background: var(--color-background-warning); color: var(--color-text-warning); }
+
+  /* notes / about */
+  .prose {
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+  }
+  .prose h2 { font-size: 16px; color: var(--color-text-primary); margin-top: 22px; }
+  .prose code { font-family: var(--font-mono); background: var(--color-background-secondary); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .prose ul { padding-left: 18px; }
+  .prose li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="top">
+  <h1>Grasshopper Flashbards · Idea Lab</h1>
+  <div class="sub">A scratch surface for teaching trees, lists, graft, flatten, matching — pick a card and see how it feels.</div>
+</header>
+
+<nav class="primary" role="tablist">
+  <button role="tab" data-view="lessons" aria-selected="true">Lessons</button>
+  <button role="tab" data-view="applets" aria-selected="false">Applets</button>
+  <button role="tab" data-view="notes"   aria-selected="false">Notes</button>
+</nav>
+
+<div class="sel-bar" id="sel-bar" hidden>
+  <span class="label">Selected:</span>
+  <span id="sel-chips" style="display:inline-flex; flex-wrap:wrap; gap:4px;"></span>
+  <button class="action" id="sel-copy">Copy</button>
+  <button class="action" id="sel-clear">Clear</button>
+</div>
+
+<div id="view-lessons" class="view">
+  <div class="filters" id="filters"></div>
+  <div class="card-grid" id="lessons"></div>
+</div>
+
+<div id="view-applets" class="view" hidden>
+  <div id="applets"></div>
+</div>
+
+<div id="view-notes" class="view" hidden>
+  <div class="prose">
+    <h2>What's going on here</h2>
+    <p>
+      This file is an exploration of how to teach Grasshopper-style data trees
+      to people who have never touched code. Each card is one
+      <strong>teaching mechanic</strong> applied to one
+      <strong>topic</strong>. Many cards repeat the same topic on purpose — the
+      point is to compare mechanics side by side and keep the ones that click.
+    </p>
+    <p>
+      Each card has a clickable <code>#ID</code> chip — tap it and the ID is
+      added to the selection bar at the top of the lessons view, so you can
+      gather a shortlist and "Copy" it out as you review.
+    </p>
+
+    <h2>Vocabulary (settled on)</h2>
+    <ul>
+      <li><strong>Branch</strong> — a line in the outline that <em>holds items</em>. The data unit.</li>
+      <li><strong>Folder</strong> — a line in the outline that's purely structural, an ancestor with no items of its own. Drawn only because at least one descendant branch exists.</li>
+      <li><strong>Path</strong> — the <code>{0;1;2}</code> address. The number of semicolons is the depth.</li>
+      <li><strong>Item</strong> — an individual value in a branch (drawn as a pill).</li>
+      <li><strong>Tree</strong> — the whole thing: an ordered set of branches at various paths.</li>
+    </ul>
+    <p>The word "row" only refers to the visual line in the outline — useful when distinguishing between branches and folders (both appear as rows).</p>
+
+    <h2>Curriculum order</h2>
+    <ul>
+      <li><strong>Lists first</strong> — papers in a stack, no trees yet (count, sort, reverse).</li>
+      <li><strong>One drawer</strong> — operations that rearrange contents but keep one drawer.</li>
+      <li><strong>The reveal: graft</strong> — every paper gets its own drawer.</li>
+      <li><strong>The undo: flatten</strong> — dump every drawer into one.</li>
+      <li><strong>Matching</strong> — why trees exist at all, the pairing rules.</li>
+      <li><strong>Path surgery</strong> — simplify, trim, relabel.</li>
+      <li><strong>Composition</strong> — two nodes in sequence.</li>
+    </ul>
+
+    <h2>Mechanics in play</h2>
+    <ul>
+      <li><code>recognise</code> — read an outline, answer a multiple-choice.</li>
+      <li><code>place</code> — drag items from the input branch into the target branches.</li>
+      <li><code>choose-node</code> — before/after outlines, pick the bridge node.</li>
+      <li><code>predict</code> — pick the outline that an op produces.</li>
+      <li><code>debug</code> — given before+after, name the node that ran.</li>
+      <li><code>sequence</code> — pick a 2-node combo to bridge before→after.</li>
+      <li><code>matching</code> — predict how many results when two streams pair.</li>
+      <li><code>tap-rows</code> — tap the lines in the outline that satisfy a rule.</li>
+    </ul>
+
+    <h2>Architecture</h2>
+    <p>
+      A tree is data: <code>{ '{0;0}': ['a','b'], '{0;1}': ['c'] }</code>.
+      A node is a pure function tree→tree (<code>graft</code>,
+      <code>flatten</code>, <code>simplify</code>, <code>shift</code>, etc).
+      Lessons are data too — a registry of objects with a <code>mechanic</code>
+      tag — and the renderers turn them into interactive cards. Adding a new
+      lesson is just appending to the <code>LESSONS</code> array.
+    </p>
+
+    <h2>What's still wishful</h2>
+    <ul>
+      <li>FLIP animation between tree states (here for sandbox, not yet on every card).</li>
+      <li>Lesson progression / spaced repetition layer — flashbard-style.</li>
+      <li>Better mobile drag feedback when pills must travel between zones.</li>
+    </ul>
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<script>
+/* ============================================================
+   GRASSHOPPER FLASHBARDS — IDEA LAB
+   Single-file exploration; turns into Vite + React later.
+   ============================================================ */
+
+/* ---------- icons ---------- */
+const ICON_FOLDER = `<svg class="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-11Z"/></svg>`;
+const ICON_FOLDER_OPEN = `<svg class="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h9A1.5 1.5 0 0 1 21 9v.5"/><path d="M3 9h17l-2 8a1.5 1.5 0 0 1-1.45 1.1H4.5A1.5 1.5 0 0 1 3 16.6V9Z"/></svg>`;
+
+/* ============================================================
+   1. TREE MODEL
+   ============================================================ */
+
+/** A "tree" is just an ordered object: { '{0;0}': ['a','b'], '{0;1}': ['c'] }.
+ *  Paths are Grasshopper notation: {a;b;c}. Leaves are arrays of strings. */
+
+function parsePath(p) {
+  const m = /^\{(.*)\}$/.exec(p.trim());
+  if (!m) return [];
+  if (m[1] === '') return [];
+  return m[1].split(';').map(x => parseInt(x, 10));
+}
+function fmtPath(parts) {
+  return '{' + parts.join(';') + '}';
+}
+function pathDepth(p) { return parsePath(p).length; }
+
+/** Expand a tree's paths so every ancestor folder is rendered too,
+ *  in proper document order. Returns [{path, items|null, depth}]. */
+function expandRows(tree) {
+  const seen = new Map(); // path -> items (null if ancestor-only)
+  for (const path of Object.keys(tree)) {
+    const parts = parsePath(path);
+    for (let i = 1; i < parts.length; i++) {
+      const anc = fmtPath(parts.slice(0, i));
+      if (!seen.has(anc)) seen.set(anc, null);
+    }
+    seen.set(path, tree[path]);
+  }
+  // sort by path lex-order on number arrays — but preserve insertion order
+  // when ambiguous. For our hand-built trees, insertion order is fine.
+  const out = [];
+  for (const [path, items] of seen) {
+    out.push({ path, items, depth: pathDepth(path) - 1 });
+  }
+  return out;
+}
+
+/* ============================================================
+   2. NODE OPERATIONS (pure tree → tree)
+   ============================================================ */
+
+const NODES = {
+  /** Each leaf gets its own branch: items at {p} become items at {p;0}, {p;1}, ... */
+  graft(tree) {
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      const parts = parsePath(path);
+      items.forEach((it, i) => {
+        out[fmtPath([...parts, i])] = [it];
+      });
+    }
+    return out;
+  },
+  /** Collapse everything to {0}. */
+  flatten(tree) {
+    const all = [];
+    for (const items of Object.values(tree)) all.push(...items);
+    return { '{0}': all };
+  },
+  /** Strip shared leading path digits across all branches. */
+  simplify(tree) {
+    const paths = Object.keys(tree).map(parsePath);
+    if (paths.length === 0) return {};
+    let shared = 0;
+    const minLen = Math.min(...paths.map(p => p.length));
+    for (let i = 0; i < minLen; i++) {
+      const v = paths[0][i];
+      if (paths.every(p => p[i] === v)) shared++; else break;
+    }
+    // never strip everything — leave at least one level
+    if (shared >= minLen) shared = minLen - 1;
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      const parts = parsePath(path).slice(shared);
+      out[fmtPath(parts.length ? parts : [0])] = items;
+    }
+    return out;
+  },
+  /** Trim N items from the end of every path (default 1). */
+  trim(tree, n = 1) {
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      const parts = parsePath(path);
+      const trimmed = parts.slice(0, Math.max(1, parts.length - n));
+      const key = fmtPath(trimmed);
+      if (!out[key]) out[key] = [];
+      out[key].push(...items);
+    }
+    return out;
+  },
+  /** Reverse items within each branch. */
+  reverse(tree) {
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      out[path] = [...items].reverse();
+    }
+    return out;
+  },
+  /** Sort items within each branch (lex). */
+  sort(tree) {
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      out[path] = [...items].sort();
+    }
+    return out;
+  },
+  /** Cyclic shift within each branch (default by 1). */
+  shift(tree, n = 1) {
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      const len = items.length;
+      const k = len === 0 ? 0 : ((n % len) + len) % len;
+      out[path] = items.slice(k).concat(items.slice(0, k));
+    }
+    return out;
+  },
+  /** Keep only items whose index passes a pattern; default = drop alternates. */
+  cullEven(tree) {
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      out[path] = items.filter((_, i) => i % 2 === 0);
+    }
+    return out;
+  },
+  /** Single item at index i within each branch. */
+  itemAt(tree, i = 0) {
+    const out = {};
+    for (const [path, items] of Object.entries(tree)) {
+      if (items[i] !== undefined) out[path] = [items[i]];
+    }
+    return out;
+  },
+};
+
+/* ============================================================
+   3. OUTLINE RENDERER
+   ============================================================ */
+
+/** Render a tree as an indented outline. Pure DOM out — no events. */
+function renderOutline(tree, opts = {}) {
+  const compact = opts.compact;
+  const dropMap = opts.dropTargets || null; // path -> id for drop zones
+  const highlightFn = opts.highlight || (() => false);
+  const pillClass = opts.pillClass || '';
+  const wrap = document.createElement('div');
+  wrap.className = 'outline' + (compact ? ' compact' : '');
+  const rows = expandRows(tree);
+  for (const { path, items, depth } of rows) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    if (highlightFn(path)) row.classList.add('highlighted');
+    row.style.paddingLeft = (depth * 20) + 'px';
+    const label = document.createElement('span');
+    label.className = 'path';
+    label.innerHTML = ICON_FOLDER + ' <span>' + path + '</span>';
+    row.appendChild(label);
+    if (items && items.length) {
+      const pills = document.createElement('span');
+      pills.className = 'pills';
+      for (const it of items) {
+        const p = document.createElement('span');
+        p.className = 'pill ' + pillClass;
+        p.textContent = it;
+        pills.appendChild(p);
+      }
+      row.appendChild(pills);
+    }
+    if (dropMap && dropMap[path]) {
+      const drop = document.createElement('span');
+      drop.className = 'drop';
+      drop.dataset.dropPath = path;
+      drop.dataset.dropId = dropMap[path];
+      row.appendChild(drop);
+    }
+    wrap.appendChild(row);
+  }
+  return wrap;
+}
+
+/* ============================================================
+   4. ANIMATED RENDERER (FLIP)
+   For applets: re-render in place, animate pills that survive.
+   ============================================================ */
+
+function flipReplace(container, newNode) {
+  // Capture old pill positions by text content
+  const oldPills = new Map();
+  container.querySelectorAll('.pill').forEach(p => {
+    const key = p.textContent + '|' + (oldPills.has(p.textContent) ? oldPills.size : '');
+    oldPills.set(p.textContent + '#' + (oldPills.get(p.textContent)?.length || 0), p.getBoundingClientRect());
+  });
+  // Simpler approach: index by textContent collecting all rects
+  const oldRects = new Map(); // key -> [rect, rect, ...]
+  container.querySelectorAll('.pill').forEach(p => {
+    const k = p.textContent;
+    if (!oldRects.has(k)) oldRects.set(k, []);
+    oldRects.get(k).push(p.getBoundingClientRect());
+  });
+
+  container.innerHTML = '';
+  container.appendChild(newNode);
+
+  // For each new pill, take the first matching old rect and animate from there
+  const usage = new Map();
+  container.querySelectorAll('.pill').forEach(p => {
+    const k = p.textContent;
+    const idx = usage.get(k) || 0;
+    const olds = oldRects.get(k);
+    if (olds && olds[idx]) {
+      const oldRect = olds[idx];
+      const newRect = p.getBoundingClientRect();
+      const dx = oldRect.left - newRect.left;
+      const dy = oldRect.top - newRect.top;
+      if (dx !== 0 || dy !== 0) {
+        p.style.transform = `translate(${dx}px, ${dy}px)`;
+        p.style.transition = 'none';
+        requestAnimationFrame(() => {
+          p.style.transition = 'transform 380ms cubic-bezier(.2,.7,.2,1)';
+          p.style.transform = '';
+        });
+      }
+      usage.set(k, idx + 1);
+    } else {
+      // new pill
+      p.classList.add('enter');
+      requestAnimationFrame(() => {
+        p.classList.add('enter-active');
+        setTimeout(() => p.classList.remove('enter','enter-active'), 380);
+      });
+    }
+  });
+}
+
+/* ============================================================
+   5. LESSON REGISTRY (DATA)
+   ============================================================ */
+
+const LESSONS = [
+
+  /* ---------- LISTS BASICS (no trees) ---------- */
+  {
+    id: 'L01', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
+    title: 'Count items in a flat list',
+    prompt: 'How many items live in this branch?',
+    tree: { '{0}': ['a','b','c','d','e'] },
+    choices: [
+      { label: '4', ok: false, fb: 'Recount the pills on the branch.' },
+      { label: '5', ok: true,  fb: 'Yes — five pills on a single branch.' },
+      { label: '6', ok: false, fb: 'Off by one — the branch contains a, b, c, d, e.' },
+      { label: '1', ok: false, fb: 'One is the branch count, not the item count.' },
+    ],
+    cols: 4,
+  },
+  {
+    id: 'L02', tier: 1, topic: 'lists', mechanic: 'recognise-index',
+    title: 'Find an item by index',
+    prompt: 'List Item at index <code>2</code> returns…',
+    hint: 'Lists are 0-indexed: the first item is index 0.',
+    tree: { '{0}': ['red','green','blue','yellow','black'] },
+    choices: [
+      { label: 'green',  ok: false, fb: 'Green is index 1.' },
+      { label: 'blue',   ok: true,  fb: 'Right. red=0, green=1, blue=2.' },
+      { label: 'yellow', ok: false, fb: 'Yellow is index 3.' },
+      { label: 'red',    ok: false, fb: 'Red is the very first — index 0.' },
+    ],
+    cols: 4,
+  },
+  {
+    id: 'L03', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
+    title: 'Item count after Sort',
+    prompt: 'Sort runs on this list. How many items come out?',
+    tree: { '{0}': ['c','a','b','d'] },
+    hint: 'Sort rearranges — it never adds or removes.',
+    choices: [
+      { label: '0', ok: false, fb: 'Sort never removes items.' },
+      { label: '4', ok: true,  fb: 'Right. Same items, different order.' },
+      { label: '2', ok: false, fb: 'Same count — only the order changes.' },
+      { label: '8', ok: false, fb: 'Sort doesn\'t duplicate.' },
+    ],
+    cols: 4,
+  },
+
+  /* ---------- ONE-DRAWER OPERATIONS ---------- */
+  {
+    id: 'L04', tier: 2, topic: 'one-drawer', mechanic: 'predict-output',
+    title: 'Reverse a list',
+    prompt: 'Reverse runs on this list. Pick the output.',
+    input: { '{0}': ['a','b','c','d'] },
+    options: [
+      { tree: { '{0}': ['d','c','b','a'] }, ok: true,  fb: 'Yes — items flipped end-to-end, same branch.' },
+      { tree: { '{0;0}':['a'],'{0;1}':['b'],'{0;2}':['c'],'{0;3}':['d'] }, ok: false, fb: 'That\'s a graft — splits one branch into many.' },
+      { tree: { '{0}': ['a','b','c','d'] }, ok: false, fb: 'Reverse always changes order (unless it was a palindrome).' },
+    ],
+  },
+  {
+    id: 'L05', tier: 1, topic: 'one-drawer', mechanic: 'recognise-shape',
+    title: 'Did the branch count change?',
+    prompt: 'Shift runs on the branch below. How many <em>branches</em> are in the output?',
+    tree: { '{0}': ['a','b','c'] },
+    choices: [
+      { label: '1', ok: true,  fb: 'Correct. Shift only rotates items inside the same branch — branch count never changes.' },
+      { label: '3', ok: false, fb: 'Three is the item count, not the branch count.' },
+      { label: '0', ok: false, fb: 'A branch always exists if it holds items.' },
+    ],
+    cols: 3,
+  },
+  {
+    id: 'L06', tier: 2, topic: 'one-drawer', mechanic: 'choose-node',
+    title: 'Same branch, new order',
+    prompt: 'The branch stayed at path <code>{0}</code> but the items got sorted alphabetically. Which node ran?',
+    before: { '{0}': ['c','a','b'] },
+    after:  { '{0}': ['a','b','c'] },
+    options: ['Sort','Graft','Reverse','Flatten'],
+    answer: 'Sort',
+    feedback: {
+      Sort:    'Right. Sort reorders items inside their branch.',
+      Graft:   'Graft would have split the branch into three.',
+      Reverse: 'Reverse would give c,b,a — not alphabetical.',
+      Flatten: 'There\'s nothing to merge; the input was already one branch.',
+    },
+  },
+
+  /* ---------- THE REVEAL: GRAFT ---------- */
+  {
+    id: 'L07', tier: 1, topic: 'graft', mechanic: 'recognise-shape',
+    title: 'What graft does',
+    prompt: 'A 3-item list was grafted. How many <strong>branches</strong> are in the result? (Don\'t count the parent folder.)',
+    tree: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    choices: [
+      { label: '1', ok: false, fb: 'Graft makes <em>more</em> branches, not fewer.' },
+      { label: '2', ok: false, fb: 'Count the indented branches under {0} — the {0} row itself is just a folder.' },
+      { label: '3', ok: true,  fb: 'Yes — every item got its own branch.' },
+      { label: '0', ok: false, fb: 'Items still exist; they just each got their own branch.' },
+    ],
+    cols: 4,
+  },
+  {
+    id: 'L08', tier: 2, topic: 'graft', mechanic: 'place-items',
+    title: 'Place after graft',
+    prompt: 'A <code>Graft</code> turns this 2-item branch into 2 single-item branches. Drag each item from the input into the branch where it lands.',
+    hint: 'Graft keeps order: the first item gets the first new path.',
+    input: { '{0}': ['x','y'] },
+    branches: [
+      { path: '{0;0}', expect: ['x'] },
+      { path: '{0;1}', expect: ['y'] },
+    ],
+  },
+  {
+    id: 'L09', tier: 2, topic: 'graft', mechanic: 'place-items',
+    title: 'Graft of three',
+    prompt: 'A <code>Graft</code> runs on this 3-item branch. Drag each item into its new branch.',
+    input: { '{0}': ['p','q','r'] },
+    branches: [
+      { path: '{0;0}', expect: ['p'] },
+      { path: '{0;1}', expect: ['q'] },
+      { path: '{0;2}', expect: ['r'] },
+    ],
+  },
+  {
+    id: 'L10', tier: 3, topic: 'graft', mechanic: 'choose-node',
+    title: 'One branch to many',
+    prompt: 'Each item needs its own branch. Which node performs the split?',
+    before: { '{0}': ['a','b','c'] },
+    after:  { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    options: ['Graft','Flatten','Simplify'],
+    answer: 'Graft',
+    feedback: {
+      Graft:    'Right. Graft pushes every item down one level into its own branch.',
+      Flatten:  'Flatten goes the other way — many branches to one.',
+      Simplify: 'Simplify never adds depth, only trims.',
+    },
+  },
+  {
+    id: 'L11', tier: 1, topic: 'graft', mechanic: 'recognise-paths',
+    title: 'Which path holds <code>b</code>?',
+    prompt: 'After graft, which path contains <code>b</code>?',
+    tree: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    choices: [
+      { label: '{0}',   ok: false, fb: '{0} is an ancestor folder; the items live one level deeper.' },
+      { label: '{0;1}', ok: true,  fb: 'Right — the 2nd item (index 1) under {0}.' },
+      { label: '{1}',   ok: false, fb: '{1} doesn\'t exist in this tree.' },
+      { label: '{0;2}', ok: false, fb: '{0;2} holds c.' },
+    ],
+    cols: 4,
+  },
+
+  /* ---------- THE UNDO: FLATTEN ---------- */
+  {
+    id: 'L12', tier: 3, topic: 'flatten', mechanic: 'choose-node',
+    title: 'Many branches to one',
+    prompt: 'The branches on the left must collapse into the single branch on the right. Pick the node.',
+    before: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    after:  { '{0}': ['a','b','c'] },
+    options: ['Graft','Flatten','Simplify'],
+    answer: 'Flatten',
+    feedback: {
+      Flatten:  'Right. Flatten erases the inner indent levels and merges all items into one branch.',
+      Graft:    'Graft goes the opposite way — more branches, not fewer.',
+      Simplify: 'Simplify only trims shared leading digits; the branches would stay separate.',
+    },
+  },
+  {
+    id: 'L13', tier: 2, topic: 'flatten', mechanic: 'predict-output',
+    title: 'Flatten across branches',
+    prompt: 'Flatten runs. Pick the output.',
+    input: { '{0;0}':['a','b'], '{0;1}':['c'], '{1;0}':['d'] },
+    options: [
+      { tree: { '{0}':['a','b','c','d'] }, ok: true, fb: 'Right. All items, in order, on one branch.' },
+      { tree: { '{0}':['a','c','d'], '{1}':['b'] }, ok: false, fb: 'Flatten doesn\'t split items between branches; it gathers them all into one.' },
+      { tree: { '{0;0}':['a','b','c','d'] }, ok: false, fb: 'Flatten lifts back to {0} — no inner depth survives.' },
+    ],
+  },
+  {
+    id: 'L14', tier: 2, topic: 'flatten', mechanic: 'multiple-choice',
+    title: 'How many items survive flatten?',
+    prompt: 'Flatten this tree. How many items does the output branch hold?',
+    tree: { '{0;0}':['a','b'], '{0;1}':['c','d','e'], '{1;0}':['f'] },
+    choices: [
+      { label: '3', ok: false, fb: 'Three is the branch count, not the item count.' },
+      { label: '6', ok: true,  fb: 'Right. Flatten preserves every item: 2 + 3 + 1.' },
+      { label: '1', ok: false, fb: 'Flatten merges branches but not items.' },
+      { label: '8', ok: false, fb: 'No items appear or disappear.' },
+    ],
+    cols: 4,
+  },
+
+  /* ---------- GRAFT+FLATTEN SYMMETRY ---------- */
+  {
+    id: 'L15', tier: 3, topic: 'symmetry', mechanic: 'choose-node',
+    title: 'Undo this graft',
+    prompt: 'A graft put each item on its own branch. Which single node undoes it back to one branch?',
+    before: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    after:  { '{0}':['a','b','c'] },
+    options: ['Flatten','Trim','Sort'],
+    answer: 'Flatten',
+    feedback: {
+      Flatten: 'Yes. For a freshly-grafted list, flatten gets you back. (Trim works too — but flatten is the most common undo.)',
+      Trim:    'Trim would also work here — both erase that extra level. Flatten is the more general answer.',
+      Sort:    'Sort never removes a level; it only reorders items within branches.',
+    },
+  },
+  {
+    id: 'L16', tier: 3, topic: 'symmetry', mechanic: 'sequence',
+    title: 'Sort the items, keep the branches',
+    prompt: 'Goal: sort all items together, then put each back on its own branch. Pick the two-node sequence.',
+    before: { '{0;0}':['c'], '{0;1}':['a'], '{0;2}':['b'] },
+    after:  { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    options: [
+      { label: 'Flatten → Graft', ok: true,  fb: 'Right. Flatten to merge → Graft to split. (Sort comes for free since the items end up in alphabetical order via flatten when their original paths were sorted.)' },
+      { label: 'Graft → Flatten', ok: false, fb: 'That just bounces — you\'d end up where you started.' },
+      { label: 'Sort only',       ok: false, fb: 'Sort works <em>within</em> each branch. Each branch holds one item; nothing to sort.' },
+    ],
+    note: 'Composition lessons foreshadow the real working pattern: flatten → operate → re-graft.',
+  },
+
+  /* ---------- MATCHING (THE WHY) ---------- */
+  {
+    id: 'L17', tier: 2, topic: 'matching', mechanic: 'multiple-choice',
+    title: 'Matching: 1 ↔ 3',
+    prompt: 'A node takes <strong>one</strong> point and <strong>three</strong> radii to make 3 circles. How many circles come out?',
+    leftTree:  { '{0}':['pt'] },
+    rightTree: { '{0}':['r1','r2','r3'] },
+    choices: [
+      { label: '1', ok: false, fb: 'When one side has fewer, it repeats — so all three radii are used.' },
+      { label: '3', ok: true,  fb: 'Right. The single point pairs with each radius — 3 circles.' },
+      { label: '4', ok: false, fb: 'No new pairings appear from nowhere.' },
+      { label: '0', ok: false, fb: 'A pair can still happen; the shorter side just repeats its last value.' },
+    ],
+    cols: 4,
+  },
+  {
+    id: 'L18', tier: 2, topic: 'matching', mechanic: 'multiple-choice',
+    title: 'Matching: 2 branches ↔ 1 branch',
+    prompt: 'Left input has 2 branches; right input has 1 branch. How many output branches?',
+    leftTree:  { '{0}':['a1','a2'], '{1}':['b1'] },
+    rightTree: { '{0}':['z'] },
+    choices: [
+      { label: '1', ok: false, fb: 'Branch-count is the wider side — Grasshopper repeats the lone branch to match.' },
+      { label: '2', ok: true,  fb: 'Right. The single right-branch is reused across both left-branches.' },
+      { label: '3', ok: false, fb: 'No new branches appear; existing ones pair up.' },
+    ],
+    cols: 3,
+  },
+  {
+    id: 'L19', tier: 3, topic: 'matching', mechanic: 'choose-node',
+    title: 'Fix the mismatch',
+    prompt: 'You want each item in the left list paired with the matching item on the right — but they keep multiplying. Which node on the LEFT input fixes it?',
+    before: { '{0}':['a','b','c'] },
+    after:  { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    options: ['Graft','Flatten','Simplify'],
+    answer: 'Graft',
+    feedback: {
+      Graft:    'Right. Grafting the left list gives each item its own branch, which pairs one-to-one with the right branches.',
+      Flatten:  'Flatten goes the wrong way — it would merge, making the mismatch worse.',
+      Simplify: 'Simplify just trims path digits; it doesn\'t change the branching count.',
+    },
+    note: 'This is the "why graft exists" lesson — wrong matching is the real motivation.',
+  },
+
+  /* ---------- PATH SURGERY ---------- */
+  {
+    id: 'L20', tier: 3, topic: 'paths', mechanic: 'choose-node',
+    title: 'Simplify shared prefix',
+    prompt: 'Every path starts with the same <code>0;0</code>. Which node trims the shared prefix?',
+    before: { '{0;0;0}':['a'], '{0;0;1}':['b'], '{0;0;2}':['c'] },
+    after:  { '{0}':['a'], '{1}':['b'], '{2}':['c'] },
+    options: ['Simplify','Trim','Flatten'],
+    answer: 'Simplify',
+    feedback: {
+      Simplify: 'Right. Simplify removes the shared leading digits across every branch.',
+      Trim:     'Trim removes from the <em>end</em> of each path, not the start.',
+      Flatten:  'Flatten would merge all three branches into one.',
+    },
+  },
+  {
+    id: 'L21', tier: 3, topic: 'paths', mechanic: 'predict-output',
+    title: 'Trim by one',
+    prompt: 'Trim (1) runs — it removes the last digit from each path. Pick the output.',
+    input: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
+    options: [
+      { tree: { '{0}':['a','b','c'] }, ok: true, fb: 'Right. {0;n} all become {0}, items concatenated in order.' },
+      { tree: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] }, ok: false, fb: 'Trim modifies the paths.' },
+      { tree: { '{}':['a','b','c'] }, ok: false, fb: 'Trim leaves at least one digit; it doesn\'t produce empty paths.' },
+    ],
+  },
+
+  /* ---------- DEBUG (REVERSE-ENGINEER THE NODE) ---------- */
+  {
+    id: 'L22', tier: 3, topic: 'debug', mechanic: 'choose-node',
+    title: 'Which node ran?',
+    prompt: 'Before and after are shown. Which node was applied?',
+    before: { '{0}':['c','a','b','d'] },
+    after:  { '{0}':['a','b','c','d'] },
+    options: ['Sort','Reverse','Shift','Graft'],
+    answer: 'Sort',
+    feedback: {
+      Sort:    'Right. Items got alphabetised within the same branch.',
+      Reverse: 'Reverse would give d,b,a,c — order flipped, not sorted.',
+      Shift:   'Shift just rotates; the order pattern wouldn\'t become alphabetical.',
+      Graft:   'Graft changes the branch count, not the item order.',
+    },
+  },
+  {
+    id: 'L23', tier: 3, topic: 'debug', mechanic: 'choose-node',
+    title: 'Which node ran? (rotate)',
+    prompt: 'Before and after are shown. Which node was applied?',
+    before: { '{0}':['a','b','c','d'] },
+    after:  { '{0}':['b','c','d','a'] },
+    options: ['Sort','Reverse','Shift','Cull'],
+    answer: 'Shift',
+    feedback: {
+      Shift:   'Right. Items rotated by one — what was first moved to the end.',
+      Sort:    'Already alphabetical before, so sort would not change it.',
+      Reverse: 'Reverse would give d,c,b,a.',
+      Cull:    'Cull would remove items; the count is unchanged.',
+    },
+  },
+
+  /* ---------- TAP-ROWS / RECOGNISE ---------- */
+  {
+    id: 'L24', tier: 1, topic: 'paths', mechanic: 'tap-rows',
+    title: 'Branches vs. folders',
+    prompt: 'Not every line in the outline is a branch — some are just <em>folders</em>, structural parents that hold no items themselves. Tap every line that\'s an actual branch (holds items).',
+    tree: { '{0;0}':['a','b'], '{0;1}':['c'], '{1;0}':['d','e'] },
+    correctPaths: ['{0;0}','{0;1}','{1;0}'],
+    note: 'This is the lesson where we explicitly teach the row/branch/folder distinction.',
+  },
+  {
+    id: 'L25', tier: 2, topic: 'matching', mechanic: 'tap-rows',
+    title: 'Tap branches that would pair 1-to-1',
+    prompt: 'Tap each branch from this tree whose item count matches the other input (which has 2 items per branch).',
+    tree: { '{0}':['a','b'], '{1}':['c'], '{2}':['d','e'], '{3}':['f','g','h'] },
+    correctPaths: ['{0}','{2}'],
+    hint: 'Match means same item count.',
+  },
+
+  /* ---------- RECOGNISE: COUNT VARIATIONS ---------- */
+  {
+    id: 'L26', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
+    title: 'Total items across all branches',
+    prompt: 'How many items are in this tree in total?',
+    tree: { '{0}':['a','b'], '{1}':['c','d','e'], '{2}':['f'] },
+    choices: [
+      { label: '3', ok: false, fb: '3 is the branch count, not the item count.' },
+      { label: '5', ok: false, fb: 'Recount — there are pills you may have missed.' },
+      { label: '6', ok: true,  fb: 'Right. 2 + 3 + 1 = 6 items across the three branches.' },
+      { label: '9', ok: false, fb: 'Closer to a sum-of-squares — not what was asked.' },
+    ],
+    cols: 4,
+  },
+  {
+    id: 'L27', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
+    title: 'Count the branches',
+    prompt: 'How many branches does this tree have? (A branch is a line that holds items — not a folder-only parent.)',
+    tree: { '{0;0}':['a','b'], '{0;1}':['c'], '{1;0}':['d','e','f'] },
+    choices: [
+      { label: '1', ok: false, fb: 'There are multiple branches.' },
+      { label: '2', ok: false, fb: 'Don\'t skip — three lines hold items.' },
+      { label: '3', ok: true,  fb: 'Right. Three lines hold items: {0;0}, {0;1}, {1;0}. The {0} and {1} lines are folders.' },
+      { label: '5', ok: false, fb: 'Five lines are drawn, but two are pure folders (no items of their own).' },
+    ],
+    cols: 4,
+  },
+
+  /* ---------- PREDICT VARIETY ---------- */
+  {
+    id: 'L28', tier: 2, topic: 'graft', mechanic: 'predict-output',
+    title: 'Graft a longer list',
+    prompt: 'Graft runs on this 4-item list. Pick the output.',
+    input: { '{0}':['a','b','c','d'] },
+    options: [
+      { tree: { '{0;0}':['a'],'{0;1}':['b'],'{0;2}':['c'],'{0;3}':['d'] }, ok: true,  fb: 'Right — every item gets its own branch.' },
+      { tree: { '{0;0}':['a','b'],'{0;1}':['c','d'] }, ok: false, fb: 'That\'s "partition" not graft.' },
+      { tree: { '{0}':['a','b','c','d'] }, ok: false, fb: 'Graft always adds a level of depth.' },
+    ],
+  },
+
+  /* ---------- SEQUENCE: DOUBLE NODES ---------- */
+  {
+    id: 'L29', tier: 3, topic: 'symmetry', mechanic: 'sequence',
+    title: 'Merge, then split differently',
+    prompt: 'You have 3 branches with one item each, but want them in one branch sorted. Pick the sequence.',
+    before: { '{0;0}':['c'], '{0;1}':['a'], '{0;2}':['b'] },
+    after:  { '{0}':['a','b','c'] },
+    options: [
+      { label: 'Flatten → Sort',    ok: true,  fb: 'Right. Flatten merges to one branch; Sort orders within that branch.' },
+      { label: 'Sort → Flatten',    ok: false, fb: 'Sort runs per-branch — each branch has one item, nothing to sort. Order won\'t change before flatten.' },
+      { label: 'Simplify → Reverse',ok: false, fb: 'Simplify here doesn\'t merge branches; reverse alone doesn\'t alphabetise.' },
+    ],
+  },
+
+  /* ---------- RECOGNISE PATH SYNTAX ---------- */
+  {
+    id: 'L30', tier: 1, topic: 'paths', mechanic: 'multiple-choice',
+    title: 'Read a path',
+    prompt: 'The path <code>{2;0;1}</code> means…',
+    choices: [
+      { label: 'The 2nd item of the 1st branch',    ok: false, fb: 'These numbers are <em>branch</em> coordinates, not item indices.' },
+      { label: 'Branch 2 → branch 0 → branch 1',    ok: true,  fb: 'Right. Each digit is one level deeper.' },
+      { label: 'Item 2; another item 0; item 1',    ok: false, fb: 'No — items live inside a branch, the path identifies the branch only.' },
+      { label: 'Three separate lists',              ok: false, fb: 'It\'s a single nested address, not three lists.' },
+    ],
+    cols: 2,
+  },
+  {
+    id: 'L31', tier: 1, topic: 'paths', mechanic: 'recognise-paths',
+    title: 'Pick the deepest path',
+    prompt: 'Which path has the most levels of nesting?',
+    tree: {},
+    choices: [
+      { label: '{0}',       ok: false, fb: '{0} is one level deep.' },
+      { label: '{0;1}',     ok: false, fb: '{0;1} is two levels deep.' },
+      { label: '{0;1;2}',   ok: false, fb: '{0;1;2} is three — close but not the deepest.' },
+      { label: '{0;1;2;3}', ok: true,  fb: 'Right. Four digits = four levels of nesting.' },
+    ],
+    cols: 4,
+  },
+
+  /* ---------- DEBUG SECOND PASS ---------- */
+  {
+    id: 'L32', tier: 3, topic: 'debug', mechanic: 'choose-node',
+    title: 'Which node ran? (merge)',
+    prompt: 'Before and after are shown. Which node was applied?',
+    before: { '{0;0}':['a','b'], '{0;1}':['c'] },
+    after:  { '{0}':['a','b','c'] },
+    options: ['Flatten','Graft','Simplify','Cull'],
+    answer: 'Flatten',
+    feedback: {
+      Flatten:  'Right — the inner level disappears, items are merged in order.',
+      Graft:    'Graft adds depth; this lost depth.',
+      Simplify: 'Simplify would have kept the inner level, just renumbered prefixes. Here {0;0} and {0;1} merged into one branch — that\'s flatten.',
+      Cull:     'Cull removes items; here every item is preserved.',
+    },
+  },
+
+  /* ---------- ONE-DRAWER MORE ---------- */
+  {
+    id: 'L33', tier: 2, topic: 'one-drawer', mechanic: 'predict-output',
+    title: 'Cull alternates',
+    prompt: 'Cull (keep even indices) runs on this list. Pick the output.',
+    input: { '{0}':['a','b','c','d','e'] },
+    options: [
+      { tree: { '{0}':['a','c','e'] }, ok: true,  fb: 'Right. Indices 0, 2, 4 survive: a, c, e.' },
+      { tree: { '{0}':['b','d'] },     ok: false, fb: 'That would be keeping <em>odd</em> indices.' },
+      { tree: { '{0}':['a','b','c','d','e'] }, ok: false, fb: 'Cull removes items; the branch shrinks.' },
+    ],
+  },
+
+  /* ---------- COMPOUND RECOGNISE ---------- */
+  {
+    id: 'L34', tier: 2, topic: 'matching', mechanic: 'multiple-choice',
+    title: 'Total pairs across branches',
+    prompt: 'Pair each item in the left tree with each item in the right tree, branch by branch. How many pairs total?',
+    leftTree:  { '{0}':['a1','a2'], '{1}':['b1','b2','b3'] },
+    rightTree: { '{0}':['x'],       '{1}':['y'] },
+    hint: 'Within a branch, the shorter side repeats to match the longer.',
+    choices: [
+      { label: '2', ok: false, fb: 'You\'d be counting branches, not pairs inside.' },
+      { label: '5', ok: true,  fb: 'Right. {0} gives 2 pairs, {1} gives 3 → total 5.' },
+      { label: '6', ok: false, fb: 'Each branch matches independently — you don\'t multiply across branches.' },
+      { label: '4', ok: false, fb: 'Branch {1} has 3 items on the left, all paired with the single right item.' },
+    ],
+    cols: 4,
+  },
+
+  /* ---------- LIGHTWEIGHT INTRO TO IDEA OF "OUTLINE" ---------- */
+  {
+    id: 'L35', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
+    title: 'What is the outline showing?',
+    prompt: 'In the outline below, what does <strong>indentation</strong> mean?',
+    tree: { '{0}':[], '{0;0}':['a'], '{0;1}':['b'] },
+    choices: [
+      { label: 'Item count',  ok: false, fb: 'Indentation is structural, not numeric.' },
+      { label: 'Nesting depth', ok: true,  fb: 'Right — every indent step is one path level deeper.' },
+      { label: 'Sort priority', ok: false, fb: 'The outline doesn\'t imply any sort.' },
+      { label: 'Nothing — decoration', ok: false, fb: 'Indentation directly mirrors the path digits.' },
+    ],
+    cols: 2,
+  },
+];
+
+/* ============================================================
+   6. LESSON RENDERERS — one per mechanic
+   ============================================================ */
+
+function lessonCard(L) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.id = L.id;
+
+  const head = document.createElement('div');
+  head.className = 'card-head';
+  head.innerHTML = `
+    <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+      <button class="id-badge" data-id="${L.id}" title="Click to add to selection">#${L.id}</button>
+      <div class="title">${escapeHTML(L.title)}</div>
+    </div>
+    <div class="meta">
+      <span class="tag tier-${L.tier}">Tier ${L.tier}</span>
+      <span class="tag">${escapeHTML(L.topic)}</span>
+      <span class="tag">${escapeHTML(L.mechanic)}</span>
+    </div>`;
+  card.appendChild(head);
+  const badge = head.querySelector('.id-badge');
+  badge.addEventListener('click', () => toggleSelection(L.id));
+  if (selectedIds.has(L.id)) badge.classList.add('selected');
+
+  const prompt = document.createElement('div');
+  prompt.className = 'prompt';
+  prompt.innerHTML = L.prompt;
+  card.appendChild(prompt);
+
+  // mechanic-specific body
+  switch (L.mechanic) {
+    case 'multiple-choice':
+    case 'recognise-shape':
+    case 'recognise-index':
+    case 'recognise-paths':
+      renderMC(card, L); break;
+    case 'predict-output':
+      renderPredict(card, L); break;
+    case 'choose-node':
+      renderChooseNode(card, L); break;
+    case 'sequence':
+      renderSequence(card, L); break;
+    case 'place-items':
+      renderPlace(card, L); break;
+    case 'tap-rows':
+      renderTapRows(card, L); break;
+  }
+
+  if (L.hint) {
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.innerHTML = 'Hint — ' + L.hint;
+    card.appendChild(hint);
+  }
+
+  const fb = document.createElement('div');
+  fb.className = 'feedback';
+  fb.dataset.role = 'feedback';
+  card.appendChild(fb);
+
+  if (L.note) {
+    const note = document.createElement('div');
+    note.className = 'hint';
+    note.style.fontStyle = 'italic';
+    note.innerHTML = '✎ design note — ' + L.note;
+    card.appendChild(note);
+  }
+
+  return card;
+}
+
+function setFeedback(card, ok, html) {
+  const fb = card.querySelector('[data-role=feedback]');
+  fb.className = 'feedback ' + (ok ? 'ok' : 'bad');
+  fb.innerHTML = html;
+}
+
+/* --- MC: tree (optional) + choices --- */
+function renderMC(card, L) {
+  if (L.tree && Object.keys(L.tree).length) {
+    card.appendChild(renderOutline(L.tree, { compact: true }));
+  }
+  if (L.leftTree && L.rightTree) {
+    card.appendChild(renderBeforeAfter(L.leftTree, L.rightTree, { leftLabel:'Stream A', rightLabel:'Stream B', arrow:'+' }));
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'choices cols-' + (L.cols || 2);
+  for (const c of L.choices) {
+    const btn = document.createElement('button');
+    btn.innerHTML = c.label;
+    btn.addEventListener('click', () => {
+      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
+      btn.classList.add(c.ok ? 'correct' : 'wrong');
+      setFeedback(card, c.ok, c.fb);
+    });
+    wrap.appendChild(btn);
+  }
+  card.appendChild(wrap);
+}
+
+/* --- predict-output: input outline + choice outlines --- */
+function renderPredict(card, L) {
+  card.appendChild(labelled('Input', renderOutline(L.input, { compact: true })));
+  const wrap = document.createElement('div');
+  wrap.className = 'choices';
+  wrap.style.gridTemplateColumns = '1fr';
+  for (const opt of L.options) {
+    const btn = document.createElement('button');
+    btn.className = 'choice-outline';
+    btn.appendChild(renderOutline(opt.tree, { compact: true }));
+    btn.addEventListener('click', () => {
+      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
+      btn.classList.add(opt.ok ? 'correct' : 'wrong');
+      setFeedback(card, opt.ok, opt.fb);
+    });
+    wrap.appendChild(btn);
+  }
+  card.appendChild(wrap);
+}
+
+/* --- choose-node: before/after + node buttons --- */
+function renderChooseNode(card, L) {
+  card.appendChild(renderBeforeAfter(L.before, L.after));
+  const wrap = document.createElement('div');
+  wrap.className = 'choices cols-' + (L.options.length === 4 ? 4 : 3);
+  for (const name of L.options) {
+    const btn = document.createElement('button');
+    btn.textContent = name;
+    btn.addEventListener('click', () => {
+      const ok = (name === L.answer);
+      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
+      btn.classList.add(ok ? 'correct' : 'wrong');
+      setFeedback(card, ok, L.feedback[name] || '');
+    });
+    wrap.appendChild(btn);
+  }
+  card.appendChild(wrap);
+}
+
+/* --- sequence: before/after + sequence-buttons --- */
+function renderSequence(card, L) {
+  card.appendChild(renderBeforeAfter(L.before, L.after));
+  const wrap = document.createElement('div');
+  wrap.className = 'choices';
+  wrap.style.gridTemplateColumns = '1fr';
+  for (const opt of L.options) {
+    const btn = document.createElement('button');
+    btn.innerHTML = opt.label;
+    btn.addEventListener('click', () => {
+      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
+      btn.classList.add(opt.ok ? 'correct' : 'wrong');
+      setFeedback(card, opt.ok, opt.fb);
+    });
+    wrap.appendChild(btn);
+  }
+  card.appendChild(wrap);
+}
+
+/* --- place-items: render input outline (source) + target outline (drop slots) --- */
+function renderPlace(card, L) {
+  // INPUT outline — pills here are the draggable source
+  const inputLabel = document.createElement('div');
+  inputLabel.className = 'ba-label';
+  inputLabel.textContent = 'Input';
+  card.appendChild(inputLabel);
+
+  const inputOutline = renderOutline(L.input, { compact: false });
+  card.appendChild(inputOutline);
+  // turn every pill in the input into a draggable
+  inputOutline.querySelectorAll('.pill').forEach(p => {
+    p.classList.add('drag');
+    p.dataset.item = p.textContent;
+    p.dataset.origin = 'input';
+    attachDrag(p);
+  });
+  // "tray" alias points at the input outline so existing logic works
+  const tray = inputOutline;
+
+  // arrow
+  const arrow = document.createElement('div');
+  arrow.style.cssText = 'text-align:center; color:var(--color-text-quaternary); font-size:18px; margin:6px 0 2px;';
+  arrow.textContent = '↓';
+  card.appendChild(arrow);
+
+  // OUTPUT outline — empty branches with drop slots
+  const outLabel = document.createElement('div');
+  outLabel.className = 'ba-label';
+  outLabel.textContent = 'After this node';
+  card.appendChild(outLabel);
+
+  const treeForRender = {};
+  for (const r of L.branches) treeForRender[r.path] = [];
+  const dropMap = {};
+  for (const r of L.branches) dropMap[r.path] = 'drop_' + r.path.replace(/[^\w]/g,'_');
+  const outline = renderOutline(treeForRender, { compact: false, dropTargets: dropMap });
+  card.appendChild(outline);
+
+  // wire up drop logic for each .drop
+  const state = {}; // path -> [items]
+  L.branches.forEach(r => state[r.path] = []);
+
+  function check() {
+    // only check once all source items are placed
+    if (tray.querySelectorAll('.pill.drag').length > 0) return;
+    let ok = true;
+    for (const r of L.branches) {
+      const placed = state[r.path].join(',');
+      const expected = r.expect.join(',');
+      if (placed !== expected) ok = false;
+    }
+    if (ok) {
+      setFeedback(card, true, 'Correct — graft preserves order: first item → lowest path, second → next, and so on.');
+    } else {
+      setFeedback(card, false, 'Order matters. Drag items back to the input branch and try again.');
+    }
+  }
+
+  // Enable drops
+  card.querySelectorAll('.drop').forEach(drop => {
+    drop.addEventListener('dragenter', e => drop.classList.add('over'));
+    drop.addEventListener('dragover',  e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', e => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault();
+      drop.classList.remove('over');
+      const item = e.dataTransfer && e.dataTransfer.getData('item');
+      if (!item) return;
+      depositPill(item, drop);
+    });
+  });
+
+  // make drops touch-friendly via pointer events
+  function depositPill(item, drop) {
+    // remove the matching pill from tray
+    const fromTray = tray.querySelector(`.pill[data-item="${CSS.escape(item)}"]`);
+    if (fromTray) fromTray.remove();
+    // remove from any previous drop too
+    for (const path in state) {
+      const idx = state[path].indexOf(item);
+      if (idx >= 0) state[path].splice(idx,1);
+      const otherDrop = card.querySelector(`.drop[data-drop-path="${CSS.escape(path)}"]`);
+      if (otherDrop) {
+        otherDrop.querySelectorAll(`.pill[data-item="${CSS.escape(item)}"]`).forEach(n => n.remove());
+      }
+    }
+    // append fresh pill to this drop
+    const p = document.createElement('div');
+    p.className = 'pill drag';
+    p.textContent = item;
+    p.dataset.item = item;
+    attachDrag(p, () => returnToTray(item, p));
+    drop.appendChild(p);
+    state[drop.dataset.dropPath].push(item);
+    check();
+  }
+  function returnToTray(item, pillEl) {
+    pillEl.remove();
+    for (const path in state) {
+      const idx = state[path].indexOf(item);
+      if (idx >= 0) state[path].splice(idx,1);
+    }
+    // find the source branch's pills container and append a fresh draggable pill
+    const sourcePills = tray.querySelector('.pills') || tray;
+    const fresh = document.createElement('span');
+    fresh.className = 'pill drag';
+    fresh.textContent = item;
+    fresh.dataset.item = item;
+    fresh.dataset.origin = 'input';
+    attachDrag(fresh);
+    sourcePills.appendChild(fresh);
+  }
+
+  // shared drag attacher — uses HTML5 DnD on desktop + pointer fallback for touch
+  function attachDrag(pill, onTouchReturn) {
+    pill.draggable = true;
+    pill.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('item', pill.dataset.item);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    // touch fallback: long-press picks up, pointer-move follows, pointer-up drops
+    let drag = null;
+    pill.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') return; // mouse uses DnD
+      drag = { startX:e.clientX, startY:e.clientY, ghost:null };
+      pill.setPointerCapture(e.pointerId);
+    });
+    pill.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (!drag.ghost) {
+        const r = pill.getBoundingClientRect();
+        const g = pill.cloneNode(true);
+        g.classList.add('flying');
+        g.style.left = r.left + 'px';
+        g.style.top  = r.top  + 'px';
+        g.style.width = r.width + 'px';
+        document.body.appendChild(g);
+        drag.ghost = g;
+        drag.dx = e.clientX - r.left;
+        drag.dy = e.clientY - r.top;
+        pill.classList.add('ghost');
+      }
+      drag.ghost.style.left = (e.clientX - drag.dx) + 'px';
+      drag.ghost.style.top  = (e.clientY - drag.dy) + 'px';
+    });
+    pill.addEventListener('pointerup', e => {
+      if (!drag) return;
+      const ghost = drag.ghost;
+      if (ghost) ghost.remove();
+      pill.classList.remove('ghost');
+      // hit test under pointer
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const drop = el && el.closest('.drop');
+      if (drop) depositPill(pill.dataset.item, drop);
+      else if (el && el.closest('.outline') === tray && pill.dataset.origin !== 'input' && onTouchReturn) {
+        onTouchReturn();
+      }
+      drag = null;
+    });
+    pill.addEventListener('pointercancel', () => {
+      if (drag && drag.ghost) drag.ghost.remove();
+      pill.classList.remove('ghost');
+      drag = null;
+    });
+  }
+}
+
+/* --- tap-rows: tap multiple rows, check on a confirm --- */
+function renderTapRows(card, L) {
+  const tree = L.tree;
+  const wrap = renderOutline(tree, { compact: false });
+  const selected = new Set();
+  wrap.querySelectorAll('.row').forEach(row => {
+    const path = row.querySelector('.path span').textContent;
+    row.style.cursor = 'pointer';
+    row.addEventListener('click', () => {
+      if (selected.has(path)) {
+        selected.delete(path);
+        row.style.background = '';
+      } else {
+        selected.add(path);
+        row.style.background = 'var(--color-background-info)';
+      }
+    });
+  });
+  card.appendChild(wrap);
+  const btn = document.createElement('button');
+  btn.className = 'choices';
+  btn.style.cssText = 'border:none;background:transparent;padding:0;margin:0;';
+  const submit = document.createElement('button');
+  submit.textContent = 'Check selection';
+  submit.style.cssText = 'appearance:none;border:1px solid var(--color-border-primary);background:var(--color-surface);padding:9px 12px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;align-self:flex-start;';
+  submit.addEventListener('click', () => {
+    const right = new Set(L.correctPaths);
+    const same = right.size === selected.size && [...right].every(p => selected.has(p));
+    if (same) setFeedback(card, true, 'Right — every selected row matches the target set, no extras.');
+    else {
+      const missing = [...right].filter(p => !selected.has(p));
+      const extra = [...selected].filter(p => !right.has(p));
+      let msg = '';
+      if (missing.length) msg += `Missing: ${missing.map(p=>'<code>'+p+'</code>').join(', ')}. `;
+      if (extra.length)   msg += `Shouldn't include: ${extra.map(p=>'<code>'+p+'</code>').join(', ')}.`;
+      setFeedback(card, false, msg);
+    }
+  });
+  card.appendChild(submit);
+}
+
+/* --- helpers --- */
+function labelled(text, node) {
+  const wrap = document.createElement('div');
+  const label = document.createElement('div');
+  label.className = 'ba-label';
+  label.textContent = text;
+  wrap.appendChild(label);
+  wrap.appendChild(node);
+  return wrap;
+}
+function renderBeforeAfter(before, after, opts={}) {
+  const grid = document.createElement('div');
+  grid.className = 'ba-grid';
+  grid.appendChild(labelled(opts.leftLabel || 'You have', renderOutline(before, { compact: true })));
+  const arrow = document.createElement('div');
+  arrow.className = 'arrow';
+  arrow.textContent = opts.arrow || '→';
+  grid.appendChild(arrow);
+  grid.appendChild(labelled(opts.rightLabel || 'Next node needs', renderOutline(after, { compact: true })));
+  return grid;
+}
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ============================================================
+   7. SELECTION (click an #ID badge to add to running list)
+   ============================================================ */
+
+const selectedIds = new Set();
+const selBar = document.getElementById('sel-bar');
+const selChips = document.getElementById('sel-chips');
+
+function renderSelectionBar() {
+  selBar.hidden = selectedIds.size === 0;
+  selChips.innerHTML = '';
+  // sort in insertion order (Set already preserves)
+  for (const id of selectedIds) {
+    const c = document.createElement('span');
+    c.className = 'sel-chip';
+    c.textContent = id;
+    c.title = 'click to remove';
+    c.addEventListener('click', () => toggleSelection(id));
+    selChips.appendChild(c);
+  }
+}
+function toggleSelection(id) {
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+  renderSelectionBar();
+  // sync badge state on visible cards
+  document.querySelectorAll('.id-badge').forEach(b => {
+    b.classList.toggle('selected', selectedIds.has(b.dataset.id));
+  });
+}
+document.getElementById('sel-copy').addEventListener('click', () => {
+  const txt = [...selectedIds].join(', ');
+  if (!txt) return;
+  navigator.clipboard?.writeText(txt);
+  const btn = document.getElementById('sel-copy');
+  const orig = btn.textContent;
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = orig, 900);
+});
+document.getElementById('sel-clear').addEventListener('click', () => {
+  selectedIds.clear();
+  renderSelectionBar();
+  document.querySelectorAll('.id-badge.selected').forEach(b => b.classList.remove('selected'));
+});
+
+/* ============================================================
+   8. FILTER UI
+   ============================================================ */
+
+const filterEl = document.getElementById('filters');
+const lessonsEl = document.getElementById('lessons');
+
+const FILTERS = [
+  { key: 'all',         label: 'All',         match: () => true },
+  { key: 'tier1',       label: 'Tier 1 · recognise', match: L => L.tier === 1 },
+  { key: 'tier2',       label: 'Tier 2 · place',     match: L => L.tier === 2 },
+  { key: 'tier3',       label: 'Tier 3 · choose',    match: L => L.tier === 3 },
+  { key: 'lists',       label: 'Lists',       match: L => L.topic === 'lists' },
+  { key: 'one-drawer',  label: 'One drawer',  match: L => L.topic === 'one-drawer' },
+  { key: 'graft',       label: 'Graft',       match: L => L.topic === 'graft' },
+  { key: 'flatten',     label: 'Flatten',     match: L => L.topic === 'flatten' },
+  { key: 'symmetry',    label: 'Symmetry',    match: L => L.topic === 'symmetry' },
+  { key: 'matching',    label: 'Matching',    match: L => L.topic === 'matching' },
+  { key: 'paths',       label: 'Paths',       match: L => L.topic === 'paths' },
+  { key: 'debug',       label: 'Debug',       match: L => L.topic === 'debug' },
+];
+
+let activeFilter = 'all';
+function renderFilters() {
+  filterEl.innerHTML = '';
+  for (const f of FILTERS) {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = f.label;
+    b.setAttribute('aria-pressed', activeFilter === f.key);
+    b.addEventListener('click', () => {
+      activeFilter = f.key;
+      renderFilters();
+      renderLessons();
+    });
+    filterEl.appendChild(b);
+  }
+}
+function renderLessons() {
+  lessonsEl.innerHTML = '';
+  const f = FILTERS.find(x => x.key === activeFilter);
+  for (const L of LESSONS) {
+    if (f.match(L)) lessonsEl.appendChild(lessonCard(L));
+  }
+}
+renderFilters();
+renderLessons();
+
+/* ============================================================
+   9. APPLETS
+   ============================================================ */
+
+const appletsEl = document.getElementById('applets');
+
+function appletHead(id, title, blurb) {
+  return `
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
+      <button class="id-badge" data-id="${id}" title="Click to add to selection">#${id}</button>
+      <h2 style="margin:0;">${title}</h2>
+    </div>
+    <div class="blurb">${blurb}</div>
+  `;
+}
+
+const APPLETS = [
+  { id: 'A1', title: 'Tree sandbox',         render: appletSandbox },
+  { id: 'A2', title: 'Matching visualiser',  render: appletMatching },
+  { id: 'A3', title: 'Path explorer',        render: appletPathExplorer },
+  { id: 'A4', title: 'Cabinet metaphor',     render: appletCabinet },
+];
+
+function appletSandbox(container) {
+  const root = document.createElement('div');
+  root.className = 'applet';
+  root.innerHTML = appletHead('A1', 'Tree sandbox',
+    'Start from a flat list. Apply nodes and watch items animate to their new homes.');
+  const start = { '{0}': ['a','b','c','d','e'] };
+  let current = JSON.parse(JSON.stringify(start));
+  const history = [];
+
+  const treeBox = document.createElement('div');
+  treeBox.style.minHeight = '180px';
+  root.appendChild(treeBox);
+
+  const controls = document.createElement('div');
+  controls.className = 'applet-controls';
+  function btn(label, fn, primary) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (primary) b.classList.add('primary');
+    b.addEventListener('click', () => { fn(); render(); });
+    controls.appendChild(b);
+  }
+  btn('Graft',    () => { current = NODES.graft(current);    history.push('graft'); });
+  btn('Flatten',  () => { current = NODES.flatten(current);  history.push('flatten'); });
+  btn('Simplify', () => { current = NODES.simplify(current); history.push('simplify'); });
+  btn('Trim',     () => { current = NODES.trim(current);     history.push('trim'); });
+  btn('Reverse',  () => { current = NODES.reverse(current);  history.push('reverse'); });
+  btn('Sort',     () => { current = NODES.sort(current);     history.push('sort'); });
+  btn('Shift +1', () => { current = NODES.shift(current,1);  history.push('shift+1'); });
+  btn('Cull alt', () => { current = NODES.cullEven(current); history.push('cull-even'); });
+  const sep = document.createElement('div'); sep.className = 'sep'; controls.appendChild(sep);
+  btn('Reset', () => {
+    current = JSON.parse(JSON.stringify(start));
+    history.length = 0;
+  });
+  root.appendChild(controls);
+
+  const histEl = document.createElement('div');
+  histEl.className = 'history';
+  root.appendChild(histEl);
+
+  function render() {
+    flipReplace(treeBox, renderOutline(current));
+    if (history.length === 0) {
+      histEl.innerHTML = '<div class="step">no operations yet — start a flat list, see what each button does</div>';
+    } else {
+      histEl.innerHTML = history.map((h, i) => `<div class="step">${i+1}. ${h}</div>`).join('');
+    }
+  }
+  render();
+  container.appendChild(root);
+}
+
+function appletMatching(container) {
+  const root = document.createElement('div');
+  root.className = 'applet';
+  root.innerHTML = appletHead('A2', 'Matching visualiser',
+    'Two streams meet inside a node. Adjust each side and watch how many pairs come out.');
+
+  let aGrafted = false, bGrafted = false;
+  let aFlat = false, bFlat = false;
+  let A = { '{0}': ['a','b','c'] };
+  let B = { '{0}': ['x','y','z'] };
+
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid; grid-template-columns:1fr 1fr; gap:10px;';
+  const leftCol = document.createElement('div');
+  const rightCol = document.createElement('div');
+  grid.appendChild(leftCol);
+  grid.appendChild(rightCol);
+  root.appendChild(grid);
+
+  const summary = document.createElement('div');
+  summary.style.cssText = 'margin-top:14px; padding:10px 12px; background:var(--color-background-secondary); border-radius:6px; font-size:13px; color:var(--color-text-secondary);';
+  root.appendChild(summary);
+
+  function renderSide(col, T, label, onGraft, onFlatten, onReset) {
+    col.innerHTML = `<div class="ba-label">${label}</div>`;
+    col.appendChild(renderOutline(T, { compact: true }));
+    const cc = document.createElement('div'); cc.className = 'applet-controls';
+    const g = document.createElement('button'); g.textContent = 'Graft';   g.addEventListener('click', onGraft); cc.appendChild(g);
+    const f = document.createElement('button'); f.textContent = 'Flatten'; f.addEventListener('click', onFlatten); cc.appendChild(f);
+    const r = document.createElement('button'); r.textContent = 'Reset';   r.addEventListener('click', onReset); cc.appendChild(r);
+    col.appendChild(cc);
+  }
+
+  function countPairs(A, B) {
+    // Branch-count perspective: pair by branch index, repeating shorter side.
+    const ap = Object.keys(A), bp = Object.keys(B);
+    const branches = Math.max(ap.length, bp.length);
+    let pairs = 0;
+    for (let i = 0; i < branches; i++) {
+      const aItems = A[ap[i % ap.length]] || [];
+      const bItems = B[bp[i % bp.length]] || [];
+      pairs += Math.max(aItems.length, bItems.length);
+    }
+    return { pairs, branches };
+  }
+
+  function reset() {
+    A = { '{0}': ['a','b','c'] };
+    B = { '{0}': ['x','y','z'] };
+    render();
+  }
+
+  function render() {
+    renderSide(leftCol, A, 'Stream A',
+      () => { A = NODES.graft(A); render(); },
+      () => { A = NODES.flatten(A); render(); },
+      () => { A = { '{0}': ['a','b','c'] }; render(); });
+    renderSide(rightCol, B, 'Stream B',
+      () => { B = NODES.graft(B); render(); },
+      () => { B = NODES.flatten(B); render(); },
+      () => { B = { '{0}': ['x','y','z'] }; render(); });
+    const { pairs, branches } = countPairs(A, B);
+    summary.innerHTML = `Output: <strong>${pairs}</strong> pairs across <strong>${branches}</strong> branch${branches===1?'':'es'}.`;
+  }
+  render();
+  container.appendChild(root);
+}
+
+function appletPathExplorer(container) {
+  const root = document.createElement('div');
+  root.className = 'applet';
+  root.innerHTML = appletHead('A3', 'Path explorer',
+    'Type a path — the matching branch lights up. Build intuition for what the digits address.');
+  const T = { '{0;0}':['a','b'], '{0;1}':['c'], '{1;0}':['d','e'], '{1;1}':['f','g','h'] };
+
+  const input = document.createElement('input');
+  input.className = 'path-input';
+  input.placeholder = 'try {0;1} or {1;0}';
+  input.value = '{0;1}';
+  root.appendChild(input);
+
+  const outlineBox = document.createElement('div');
+  outlineBox.style.marginTop = '10px';
+  root.appendChild(outlineBox);
+
+  function render() {
+    const q = input.value.trim();
+    outlineBox.innerHTML = '';
+    outlineBox.appendChild(renderOutline(T, { highlight: p => p === q }));
+  }
+  input.addEventListener('input', render);
+  render();
+  container.appendChild(root);
+}
+
+function appletCabinet(container) {
+  const root = document.createElement('div');
+  root.className = 'applet';
+  root.innerHTML = appletHead('A4', 'Cabinet metaphor',
+    'A cabinet has drawers. Drawers have papers. Tap a drawer to peek; tap "graft" to give every paper its own drawer.');
+
+  let state = { '{0}':['paper-1','paper-2','paper-3'] };
+  let openDrawer = null;
+  const view = document.createElement('div');
+  view.style.minHeight = '160px';
+  root.appendChild(view);
+
+  const controls = document.createElement('div');
+  controls.className = 'applet-controls';
+  function b(label, fn) {
+    const x = document.createElement('button');
+    x.textContent = label;
+    x.addEventListener('click', () => { fn(); render(); });
+    controls.appendChild(x);
+  }
+  b('Graft (each paper → own drawer)', () => { state = NODES.graft(state); openDrawer = null; });
+  b('Flatten (dump all into one)',     () => { state = NODES.flatten(state); openDrawer = null; });
+  b('Add paper to current drawer',     () => {
+    const key = openDrawer || Object.keys(state)[0];
+    const n = (state[key] || []).length + 1;
+    state[key] = [...(state[key] || []), 'paper-'+(Math.random().toString(36).slice(2,5))];
+  });
+  b('Reset', () => { state = { '{0}':['paper-1','paper-2','paper-3'] }; openDrawer = null; });
+  root.appendChild(controls);
+
+  function render() {
+    view.innerHTML = '';
+    const rows = expandRows(state);
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px;';
+    for (const { path, items } of rows) {
+      if (!items) continue; // skip pure folder rows in this view
+      const drawer = document.createElement('div');
+      const opened = openDrawer === path;
+      drawer.style.cssText = `
+        display:flex; flex-direction:column; gap:6px;
+        padding:10px; border-radius:8px;
+        background:${opened ? 'var(--color-background-info)' : 'var(--color-background-secondary)'};
+        border: 1px solid ${opened ? 'var(--color-text-info)' : 'var(--color-border-secondary)'};
+        cursor:pointer; min-width:120px;
+        transition: background 200ms ease, border-color 200ms ease;
+      `;
+      drawer.innerHTML = `
+        <div style="font-family:var(--font-mono); font-size:12px; color:var(--color-text-tertiary);">${path}</div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px;">
+          ${items.map(it => `<span class="pill">${escapeHTML(it)}</span>`).join('')}
+        </div>`;
+      drawer.addEventListener('click', () => {
+        openDrawer = opened ? null : path;
+        render();
+      });
+      wrap.appendChild(drawer);
+    }
+    view.appendChild(wrap);
+  }
+  render();
+  container.appendChild(root);
+}
+
+function renderApplets() {
+  appletsEl.innerHTML = '';
+  for (const A of APPLETS) A.render(appletsEl);
+  // wire ID badges for selection (so applets show selection bar too)
+  appletsEl.querySelectorAll('.id-badge').forEach(b => {
+    if (selectedIds.has(b.dataset.id)) b.classList.add('selected');
+    b.addEventListener('click', () => toggleSelection(b.dataset.id));
+  });
+}
+renderApplets();
+
+/* ============================================================
+   9. VIEW SWITCHER
+   ============================================================ */
+document.querySelectorAll('nav.primary button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const view = btn.dataset.view;
+    document.querySelectorAll('nav.primary button').forEach(b => b.setAttribute('aria-selected', b === btn));
+    document.querySelectorAll('.view').forEach(v => v.hidden = (v.id !== 'view-' + view));
+  });
+});
+
+</script>
+</body>
+</html>
