@@ -931,49 +931,6 @@ function flipReplace(container, newNode) {
 
 const LESSONS = [
 
-  /* ---------- LISTS BASICS (no trees) ---------- */
-  {
-    id: 'L01', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
-    title: 'Count items in a flat list',
-    prompt: 'How many items live in this branch?',
-    tree: { '{0}': ['a','b','c','d','e'] },
-    choices: [
-      { label: '4', ok: false, fb: 'Recount the pills on the branch.' },
-      { label: '5', ok: true,  fb: 'Yes — five pills on a single branch.' },
-      { label: '6', ok: false, fb: 'Off by one — the branch contains a, b, c, d, e.' },
-      { label: '1', ok: false, fb: 'One is the branch count, not the item count.' },
-    ],
-    cols: 4,
-  },
-  {
-    id: 'L02', tier: 1, topic: 'lists', mechanic: 'recognise-index',
-    title: 'Find an item by index',
-    prompt: 'List Item at index <code>2</code> returns…',
-    hint: 'Lists are 0-indexed: the first item is index 0.',
-    tree: { '{0}': ['red','green','blue','yellow','black'] },
-    choices: [
-      { label: 'green',  ok: false, fb: 'Green is index 1.' },
-      { label: 'blue',   ok: true,  fb: 'Right. red=0, green=1, blue=2.' },
-      { label: 'yellow', ok: false, fb: 'Yellow is index 3.' },
-      { label: 'red',    ok: false, fb: 'Red is the very first — index 0.' },
-    ],
-    cols: 4,
-  },
-  {
-    id: 'L03', tier: 1, topic: 'lists', mechanic: 'multiple-choice',
-    title: 'Item count after Sort',
-    prompt: 'Sort runs on this list. How many items come out?',
-    tree: { '{0}': ['c','a','b','d'] },
-    hint: 'Sort rearranges — it never adds or removes.',
-    choices: [
-      { label: '0', ok: false, fb: 'Sort never removes items.' },
-      { label: '4', ok: true,  fb: 'Right. Same items, different order.' },
-      { label: '2', ok: false, fb: 'Same count — only the order changes.' },
-      { label: '8', ok: false, fb: 'Sort doesn\'t duplicate.' },
-    ],
-    cols: 4,
-  },
-
   /* ---------- ONE-DRAWER OPERATIONS ---------- */
   {
     id: 'L04', tier: 2, topic: 'one-drawer', mechanic: 'predict-output',
@@ -985,33 +942,6 @@ const LESSONS = [
       { tree: { '{0;0}':['a'],'{0;1}':['b'],'{0;2}':['c'],'{0;3}':['d'] }, ok: false, fb: 'That\'s a graft — splits one branch into many.' },
       { tree: { '{0}': ['a','b','c','d'] }, ok: false, fb: 'Reverse always changes order (unless it was a palindrome).' },
     ],
-  },
-  {
-    id: 'L05', tier: 1, topic: 'one-drawer', mechanic: 'recognise-shape',
-    title: 'Did the branch count change?',
-    prompt: 'Shift runs on the branch below. How many <em>branches</em> are in the output?',
-    tree: { '{0}': ['a','b','c'] },
-    choices: [
-      { label: '1', ok: true,  fb: 'Correct. Shift only rotates items inside the same branch — branch count never changes.' },
-      { label: '3', ok: false, fb: 'Three is the item count, not the branch count.' },
-      { label: '0', ok: false, fb: 'A branch always exists if it holds items.' },
-    ],
-    cols: 3,
-  },
-  {
-    id: 'L06', tier: 2, topic: 'one-drawer', mechanic: 'choose-node',
-    title: 'Same branch, new order',
-    prompt: 'The branch stayed at path <code>{0}</code> but the items got sorted alphabetically. Which node ran?',
-    before: { '{0}': ['c','a','b'] },
-    after:  { '{0}': ['a','b','c'] },
-    options: ['Sort','Graft','Reverse','Flatten'],
-    answer: 'Sort',
-    feedback: {
-      Sort:    'Right. Sort reorders items inside their branch.',
-      Graft:   'Graft would have split the branch into three.',
-      Reverse: 'Reverse would give c,b,a — not alphabetical.',
-      Flatten: 'There\'s nothing to merge; the input was already one branch.',
-    },
   },
 
   /* ---------- THE REVEAL: GRAFT ---------- */
@@ -1064,20 +994,6 @@ const LESSONS = [
       Simplify: 'Simplify never adds depth, only trims.',
     },
   },
-  {
-    id: 'L11', tier: 1, topic: 'graft', mechanic: 'recognise-paths',
-    title: 'Which path holds <code>b</code>?',
-    prompt: 'After graft, which path contains <code>b</code>?',
-    tree: { '{0;0}':['a'], '{0;1}':['b'], '{0;2}':['c'] },
-    choices: [
-      { label: '{0}',   ok: false, fb: '{0} is an ancestor folder; the items live one level deeper.' },
-      { label: '{0;1}', ok: true,  fb: 'Right — the 2nd item (index 1) under {0}.' },
-      { label: '{1}',   ok: false, fb: '{1} doesn\'t exist in this tree.' },
-      { label: '{0;2}', ok: false, fb: '{0;2} holds c.' },
-    ],
-    cols: 4,
-  },
-
   /* ---------- THE UNDO: FLATTEN ---------- */
   {
     id: 'L12', tier: 3, topic: 'flatten', mechanic: 'choose-node',
@@ -1164,16 +1080,18 @@ const LESSONS = [
   },
   {
     id: 'L18', tier: 2, topic: 'matching', mechanic: 'multiple-choice',
-    title: 'Matching: 2 branches ↔ 1 branch',
-    prompt: 'Left input has 2 branches; right input has 1 branch. How many output branches?',
-    leftTree:  { '{0}':['a1','a2'], '{1}':['b1'] },
-    rightTree: { '{0}':['z'] },
+    title: 'Matching: 2 branches paired with 1 branch',
+    prompt: 'A <code>Move</code> node takes two inputs and produces one output per pair. Stream A (the shapes to move) has 2 branches. Stream B (the move vectors) has 1 branch. How many <em>branches</em> appear in the output?',
+    hint: 'When one side has fewer branches, Grasshopper repeats the last branch to match the wider side.',
+    leftTree:  { '{0}':['shape-a1','shape-a2'], '{1}':['shape-b1'] },
+    rightTree: { '{0}':['vec'] },
     choices: [
-      { label: '1', ok: false, fb: 'Branch-count is the wider side — Grasshopper repeats the lone branch to match.' },
-      { label: '2', ok: true,  fb: 'Right. The single right-branch is reused across both left-branches.' },
-      { label: '3', ok: false, fb: 'No new branches appear; existing ones pair up.' },
+      { label: '1', ok: false, fb: 'No — the output branch count follows the <em>wider</em> input (2 here). The lone right branch is reused.' },
+      { label: '2', ok: true,  fb: 'Right. The output has as many branches as the wider input (2). The single right-branch is reused for both left-branches.' },
+      { label: '3', ok: false, fb: 'No new branches appear out of nowhere — pairing tops out at the wider input.' },
     ],
     cols: 3,
+    note: 'Reworded to spell out the combining node (Move) and what each stream represents — earlier version was abstract.',
   },
   {
     id: 'L19', tier: 3, topic: 'matching', mechanic: 'choose-node',
@@ -1324,18 +1242,6 @@ const LESSONS = [
   },
 
   /* ---------- RECOGNISE PATH SYNTAX ---------- */
-  {
-    id: 'L30', tier: 1, topic: 'paths', mechanic: 'multiple-choice',
-    title: 'Read a path',
-    prompt: 'The path <code>{2;0;1}</code> means…',
-    choices: [
-      { label: 'The 2nd item of the 1st branch',    ok: false, fb: 'These numbers are <em>branch</em> coordinates, not item indices.' },
-      { label: 'Branch 2 → branch 0 → branch 1',    ok: true,  fb: 'Right. Each digit is one level deeper.' },
-      { label: 'Item 2; another item 0; item 1',    ok: false, fb: 'No — items live inside a branch, the path identifies the branch only.' },
-      { label: 'Three separate lists',              ok: false, fb: 'It\'s a single nested address, not three lists.' },
-    ],
-    cols: 2,
-  },
   {
     id: 'L31', tier: 1, topic: 'paths', mechanic: 'recognise-paths',
     title: 'Pick the deepest path',
