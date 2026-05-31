@@ -869,9 +869,15 @@
         letters. See <strong>L33</strong>.</li>
     </ul>
     <p>
-      The two combine: a card can have variants where one variant is dynamic
-      and another is static. Both live in the same lesson object — minimal
-      ceremony, maximum reuse.
+      The two combine — and they're meant to. The shared generator runs once
+      per card and is cached across variant switches, so flipping between
+      "Pick the result" and "Build the result" keeps the same random input;
+      only the 🎲 button re-rolls (for all variants at once).
+    </p>
+    <p>
+      <strong>See L51 (Graft — three ways)</strong> for the canonical demo: one concept,
+      three output mechanics (multiple choice, drag-build, drag-place),
+      shared randomized input.
     </p>
 
     <h2>What's still wishful</h2>
@@ -2341,6 +2347,73 @@ const LESSONS = [
       return svg;
     },
   },
+
+  /* ============================================================
+     L51 — FRAMEWORK SHOWCASE
+     One concept (graft), three output mechanics, one shared dynamic
+     input. Switching variants reuses the same random input; only the
+     🎲 button re-rolls. Demonstrates that the concept-card framework
+     can present a single idea through multiple answer modes (multiple
+     choice / drag-build / drag-place) with optional randomized input,
+     all from a single lesson object.
+     ============================================================ */
+  {
+    id: 'L51', tier: 2, topic: 'graft', mechanic: 'predict-output',
+    title: 'Graft — three ways (showcase)',
+    /* Shared generator: produces the input, the MC options, and the
+       drag-place target branches in one shot. All variants below pull
+       from the same generated payload. */
+    generate: () => {
+      const alphabet = 'pqrstuvw'.split('');
+      const len = 3 + Math.floor(Math.random() * 3); // 3..5 items
+      const items = alphabet.slice(0, len);
+      const input = { '{0}': items };
+      const correct = NODES.graft(input);
+      // distractor: flatten of graft (no-op on a single branch input) = identity
+      const wrongIdentity = { '{0}': items };
+      // distractor: one branch with all items grouped under {0;0}
+      const wrongGrouped = { '{0;0}': items };
+      const opts = [
+        { tree: correct,        ok: true,
+          fb: 'Right — graft gives each item its own branch under {0}, one path each.' },
+        { tree: wrongIdentity,  ok: false,
+          fb: 'That\'s the input unchanged. Graft splits one branch into many.' },
+        { tree: wrongGrouped,   ok: false,
+          fb: 'Graft puts <em>one</em> item per new branch; it doesn\'t lump them under a single deeper path.' },
+      ];
+      // shuffle options
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      // drag-place targets — one slot per item
+      const branches = items.map((it, i) => ({
+        path: '{0;' + i + '}',
+        expect: [it],
+      }));
+      return { input, options: opts, branches, goal: 'graft' };
+    },
+    reveal: { transform: 'graft' },
+    variants: [
+      {
+        label: 'Pick the result (MC)',
+        mechanic: 'predict-output',
+        prompt: 'Graft runs on this input. <strong>Pick</strong> the outline that matches the result.',
+      },
+      {
+        label: 'Build the result',
+        mechanic: 'place-build',
+        prompt: 'Graft runs on this input. <strong>Build</strong> the result yourself — drop each item into the "+ new branch" zone, in input order.',
+        hint: 'Graft keeps order: drop items in the order they appear.',
+      },
+      {
+        label: 'Place into slots',
+        mechanic: 'place-items',
+        prompt: 'Graft runs on this input. The target branches are pre-built — <strong>drop</strong> each item into the right one.',
+      },
+    ],
+    note: 'Framework showcase. Same concept (graft), three output mechanics, one shared random input. Switch variants — input stays. Click 🎲 — fresh input flows into whichever variant is active. This is the "concept = (input generator) × (mechanic)" pattern from the design notes, made concrete.',
+  },
 ];
 
 /* ============================================================
@@ -2408,13 +2481,16 @@ function lessonCard(L) {
   body.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
   card.appendChild(body);
 
-  function renderBody() {
+  /* Per-card cache of the generator's last output, so switching variant
+     reuses the SAME random input. Only the 🎲 button re-rolls. */
+  let genCache = null;
+  function renderBody(opts = {}) {
     body.innerHTML = '';
-    // resolve effective lesson = base ∪ variant override ∪ dynamic gen
+    // resolve effective lesson = base ∪ variant override
     let eff = { ...L, ...variants[varIdx] };
     if (eff.generate) {
-      const fresh = eff.generate();
-      eff = { ...eff, ...fresh };
+      if (opts.reroll || !genCache) genCache = eff.generate();
+      eff = { ...eff, ...genCache };
     }
     // keep the mechanic tag in head in sync with the active variant
     const mechTag = head.querySelector('[data-role=mechanic-tag]');
@@ -2491,7 +2567,7 @@ function lessonCard(L) {
       const reroll = document.createElement('button');
       reroll.className = 'reroll';
       reroll.innerHTML = '🎲 New example';
-      reroll.addEventListener('click', renderBody);
+      reroll.addEventListener('click', () => renderBody({ reroll: true }));
       body.appendChild(reroll);
     }
 
