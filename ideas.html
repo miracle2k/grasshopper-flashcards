@@ -1991,6 +1991,356 @@ const LESSONS = [
       return svg;
     },
   },
+
+  {
+    id: 'L45', tier: 3, topic: 'practical', mechanic: 'predict-output',
+    title: 'Divide Curve — graft splits the output by curve',
+    prompt: '<code>Divide Curve</code> drops N evenly-spaced points along each input curve. Two curves arrive, each on its own branch. With N = 3 divisions per curve, pick what comes out.',
+    colorize: true,
+    input: { '{0}': ['curve-A'], '{1}': ['curve-B'] },
+    options: [
+      { tree: { '{0}': ['ptA-1','ptA-2','ptA-3','ptA-4'], '{1}': ['ptB-1','ptB-2','ptB-3','ptB-4'] }, ok: true,
+        fb: 'Right. Per-branch operation: each curve gives its own branch of points. N=3 divisions = 4 points per curve (the endpoints count).' },
+      { tree: { '{0}': ['ptA-1','ptA-2','ptA-3','ptA-4','ptB-1','ptB-2','ptB-3','ptB-4'] }, ok: false,
+        fb: 'Divide Curve runs per branch and keeps the branch structure — it doesn\'t merge the two curves\' points into one list.' },
+      { tree: { '{0;0}':['ptA-1'], '{0;1}':['ptA-2'], '{0;2}':['ptA-3'], '{0;3}':['ptA-4'],
+                '{1;0}':['ptB-1'], '{1;1}':['ptB-2'], '{1;2}':['ptB-3'], '{1;3}':['ptB-4'] }, ok: false,
+        fb: 'That\'s what you\'d get if you grafted the output afterwards. Divide Curve itself just adds points to each existing curve branch.' },
+    ],
+    note: 'Per-branch operations: each input branch gets its own output branch of derived items. Two curves in → two branches of points out, never one merged list.',
+    visual: (eff) => {
+      const w = 280, h = 130;
+      const svg = svgRoot(w, h);
+      // Two curves, each with its own colored points along it.
+      const curves = [
+        { label: 'curve-A', d: 'M20 40 C 70 20, 130 60, 200 35 S 260 40, 270 30',
+          pts: [[20,40],[100,33],[180,40],[270,30]], ptPrefix: 'ptA' },
+        { label: 'curve-B', d: 'M20 95 C 70 115, 130 75, 200 100 S 260 95, 270 105',
+          pts: [[20,95],[100,99],[180,95],[270,105]], ptPrefix: 'ptB' },
+      ];
+      for (const c of curves) {
+        const col = itemColor(c.label).fg;
+        svg.appendChild(svgEl('path', { d: c.d, stroke: col, class: 'stroke' }));
+        // small curve label at the left tip
+        const lbl = svgEl('text', { x: 18, y: c.pts[0][1] - 8, class: 'lbl', fill: col });
+        lbl.textContent = c.label;
+        svg.appendChild(lbl);
+        c.pts.forEach((p, i) => {
+          const ptLabel = c.ptPrefix + '-' + (i+1);
+          const ptCol = itemColor(ptLabel).fg;
+          svg.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 4, fill: ptCol, class: 'item-dot' }));
+        });
+      }
+      return svg;
+    },
+  },
+
+  {
+    id: 'L46', tier: 3, topic: 'practical', mechanic: 'multiple-choice',
+    title: 'Surface from Points — grid in, surface out',
+    prompt: '<code>Surface from Points</code> builds a NURBS surface by reading points as a U×V grid. It needs a 2D-structured tree: <strong>N branches × M points per branch</strong>. Given the two candidate inputs visualised above, which one produces a real surface?',
+    colorize: true,
+    choices: [
+      { label: 'A — 3 branches of 4 points each (grid)', ok: true,
+        fb: 'Right. Three branches act as the U-rows; four points per branch act as V along each row. The node weaves them into a 3×4 surface.' },
+      { label: 'B — one branch of 12 points (flat)', ok: false,
+        fb: 'A flat list collapses to a single row — Surface from Points reads it as 1×12 (or refuses outright). You get a degenerate strip, not a surface.' },
+      { label: 'Either works — the node figures out the grid', ok: false,
+        fb: 'It can\'t. Without branches the node has no way to know whether 12 points is 3×4, 2×6, 4×3, etc. The tree shape <em>is</em> the U×V information.' },
+    ],
+    cols: 1,
+    note: 'Surface from Points is the canonical reason to care about 2D tree shape: same items, different structure, totally different geometry.',
+    visual: (eff) => {
+      const w = 300, h = 160;
+      const svg = svgRoot(w, h);
+      const colA = itemColor('grid-A').fg, bgA = itemColor('grid-A').bg;
+      const colB = itemColor('flat-B').fg, bgB = itemColor('flat-B').bg;
+      // Panel A — grid (left)
+      svg.appendChild(svgEl('rect', { x: 6, y: 18, width: 130, height: 130, rx: 6,
+        fill: bgA, stroke: colA, 'stroke-width': 1, opacity: 0.4 }));
+      const aLbl = svgEl('text', { x: 71, y: 14, 'text-anchor': 'middle', class: 'lbl', fill: colA });
+      aLbl.textContent = 'A — 3 × 4 grid';
+      svg.appendChild(aLbl);
+      // light surface hint behind the grid
+      svg.appendChild(svgEl('path', {
+        d: 'M 22 50 C 60 35, 95 70, 122 45 L 122 130 C 95 115, 60 145, 22 125 Z',
+        fill: colA, opacity: 0.12,
+      }));
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 4; c++) {
+          const x = 22 + c * 32, y = 50 + r * 35;
+          svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 4, fill: colA, class: 'item-dot' }));
+        }
+      }
+      // Panel B — flat (right)
+      svg.appendChild(svgEl('rect', { x: 152, y: 18, width: 140, height: 130, rx: 6,
+        fill: bgB, stroke: colB, 'stroke-width': 1, opacity: 0.4 }));
+      const bLbl = svgEl('text', { x: 222, y: 14, 'text-anchor': 'middle', class: 'lbl', fill: colB });
+      bLbl.textContent = 'B — flat list of 12';
+      svg.appendChild(bLbl);
+      // degenerate strip hint
+      svg.appendChild(svgEl('path', {
+        d: 'M 162 86 L 286 86 L 286 98 L 162 98 Z',
+        fill: colB, opacity: 0.12,
+      }));
+      for (let i = 0; i < 12; i++) {
+        const x = 162 + i * 10.5, y = 92;
+        svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 3.5, fill: colB, class: 'item-dot' }));
+      }
+      return svg;
+    },
+  },
+
+  {
+    id: 'L47', tier: 3, topic: 'practical', mechanic: 'choose-node',
+    title: 'Brep Edges — collapse the per-face groups',
+    prompt: '<code>Brep Edges</code> outputs every edge of a solid, <strong>grouped by face</strong>: one branch per face, each holding that face\'s edges. For wireframe drawing you want one big list of all edges (so you can <code>Pipe</code> them in one shot). Which node collapses the tree to a single branch?',
+    colorize: true,
+    before: { '{0}':['edge-top'], '{1}':['edge-bot'], '{2}':['edge-front'], '{3}':['edge-back'], '{4}':['edge-left'], '{5}':['edge-right'] },
+    after:  { '{0}': ['edge-top','edge-bot','edge-front','edge-back','edge-left','edge-right'] },
+    options: ['Flatten','Graft','Simplify'],
+    answer: 'Flatten',
+    feedback: {
+      Flatten:  'Right. Flatten merges every face-branch into one list of edges — exactly what a downstream "treat all edges the same" node like Pipe wants.',
+      Graft:    'Graft would split things further (every edge into its own branch). Pipe per branch still works but each branch loses the context of being a wireframe.',
+      Simplify: 'Simplify only trims shared leading path digits; the 6 face-branches would still be 6 face-branches.',
+    },
+    note: 'Real Brep Edges on a cube returns 4 edges per face × 6 faces, with duplicates shared between faces. Simplified to 1-edge-per-face here so the colored visual reads cleanly.',
+    reveal: { transform: 'flatten' },
+    visual: (eff) => {
+      const w = 280, h = 160;
+      const svg = svgRoot(w, h);
+      // an axonometric cube whose 6 named edges (top/bot/front/back/left/right) are colored.
+      // Map: pick one signature edge per face to keep the visual readable.
+      // We'll draw the standard 9 visible edges of a cube + 3 hidden, but color only 6 named ones.
+      const ox = 110, oy = 30, s = 70, d = 28; // origin, side, depth offset
+      // 8 cube vertices: front-bottom-left, fbr, ftr, ftl, bbl, bbr, btr, btl
+      const F = { bl:[ox, oy+s], br:[ox+s, oy+s], tr:[ox+s, oy], tl:[ox, oy] };
+      const B = { bl:[ox+d, oy+s-d], br:[ox+s+d, oy+s-d], tr:[ox+s+d, oy-d], tl:[ox+d, oy-d] };
+      // hidden edges (dashed, neutral)
+      const hidden = [[F.bl, B.bl], [B.bl, B.br], [B.bl, B.tl]];
+      for (const [a,b] of hidden) {
+        svg.appendChild(svgEl('line', { x1:a[0], y1:a[1], x2:b[0], y2:b[1], class: 'stroke-thin' }));
+      }
+      // The 6 representative named edges (one per face) we color
+      const named = [
+        { label: 'edge-top',   a: F.tl, b: F.tr },           // front-top → "top" face signature
+        { label: 'edge-bot',   a: F.bl, b: F.br },           // front-bottom → "bottom" face
+        { label: 'edge-front', a: F.tr, b: F.br },           // right vertical of front face
+        { label: 'edge-back',  a: B.tr, b: B.br },           // right vertical of back face
+        { label: 'edge-left',  a: F.tl, b: B.tl },           // top-left receding → left face
+        { label: 'edge-right', a: F.tr, b: B.tr },           // top-right receding → right face
+      ];
+      for (const e of named) {
+        const c = itemColor(e.label).fg;
+        svg.appendChild(svgEl('line', {
+          x1: e.a[0], y1: e.a[1], x2: e.b[0], y2: e.b[1],
+          stroke: c, class: 'stroke',
+        }));
+      }
+      // labels along the side
+      const legendX = 8;
+      named.forEach((e, i) => {
+        const c = itemColor(e.label).fg;
+        const ly = 28 + i * 16;
+        svg.appendChild(svgEl('rect', { x: legendX, y: ly - 7, width: 10, height: 3, fill: c }));
+        const t = svgEl('text', { x: legendX + 14, y: ly - 3, class: 'lbl', fill: c });
+        t.textContent = e.label;
+        svg.appendChild(t);
+      });
+      return svg;
+    },
+  },
+
+  {
+    id: 'L48', tier: 3, topic: 'practical', mechanic: 'predict-output',
+    title: 'Contour — one branch per slice',
+    prompt: '<code>Contour</code> slices a Brep at evenly-spaced heights. Each slice produces one or more closed curves and the node groups them <strong>one branch per slice plane</strong>. Three slice planes cut through the shape shown above. Pick the output structure.',
+    colorize: true,
+    input: { '{0}': ['the-brep'] },
+    options: [
+      { tree: { '{0}':['slice-z1'], '{1}':['slice-z2'], '{2}':['slice-z3'] }, ok: true,
+        fb: 'Right. One branch per slice plane, each holding the closed curve(s) at that height — even if some planes happen to produce just one curve.' },
+      { tree: { '{0}': ['slice-z1','slice-z2','slice-z3'] }, ok: false,
+        fb: 'Contour keeps slices separate so you can <em>know</em> which curve came from which plane. Use Flatten downstream if you don\'t care.' },
+      { tree: { '{0;0}':['slice-z1'], '{0;1}':['slice-z2'], '{0;2}':['slice-z3'] }, ok: false,
+        fb: 'Close, but Contour uses a fresh branch index per slice — not a grafted prefix under {0}.' },
+    ],
+    note: 'The "one branch per X" pattern: Contour groups by slice plane, Brep Edges groups by face, Divide Surface groups by patch. Same structural idea, different X.',
+    visual: (eff) => {
+      const w = 280, h = 150;
+      const svg = svgRoot(w, h);
+      // a vase silhouette with 3 horizontal slice ellipses at different heights
+      svg.appendChild(svgEl('path', {
+        d: 'M 110 18 C 90 30, 90 50, 105 65 C 90 80, 90 105, 115 130 L 165 130 C 190 105, 190 80, 175 65 C 190 50, 190 30, 170 18 Z',
+        fill: 'var(--color-background-tertiary)', stroke: 'var(--color-text-quaternary)',
+        'stroke-width': 1, opacity: 0.8,
+      }));
+      // 3 slice ellipses
+      const slices = [
+        { label: 'slice-z1', cy: 40, rx: 24, ry: 5 },
+        { label: 'slice-z2', cy: 78, rx: 30, ry: 6 },
+        { label: 'slice-z3', cy: 118, rx: 36, ry: 7 },
+      ];
+      for (const s of slices) {
+        const c = itemColor(s.label).fg;
+        svg.appendChild(svgEl('ellipse', {
+          cx: 140, cy: s.cy, rx: s.rx, ry: s.ry,
+          fill: 'none', stroke: c, 'stroke-width': 2.5,
+        }));
+        // tag on the right
+        svg.appendChild(svgEl('line', {
+          x1: 140 + s.rx, y1: s.cy, x2: 215, y2: s.cy,
+          class: 'stroke-thin', stroke: c,
+        }));
+        const t = svgEl('text', { x: 220, y: s.cy + 3, class: 'lbl', fill: c });
+        t.textContent = s.label;
+        svg.appendChild(t);
+      }
+      return svg;
+    },
+  },
+
+  {
+    id: 'L49', tier: 3, topic: 'practical', mechanic: 'predict-output',
+    title: 'Sort Along Curve — re-order to match the curve',
+    prompt: '<code>Sort Along Curve</code> takes a list of points and re-orders them by their parameter along a guide curve. Same items, new order. Pick the output for the jumbled points shown above.',
+    colorize: true,
+    /* Dynamic: each render makes a fresh jumble of N points + the correct sorted order. */
+    generate: () => {
+      const n = 4 + Math.floor(Math.random() * 2); // 4 or 5
+      // canonical sorted labels along the curve, pt-1 → pt-n
+      const sorted = Array.from({ length: n }, (_, i) => 'pt-' + (i + 1));
+      // random permutation for the jumbled input
+      const jumbled = [...sorted];
+      for (let i = jumbled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [jumbled[i], jumbled[j]] = [jumbled[j], jumbled[i]];
+      }
+      // guard against accidentally already-sorted: re-shuffle if so
+      if (jumbled.every((v, i) => v === sorted[i])) {
+        [jumbled[0], jumbled[n - 1]] = [jumbled[n - 1], jumbled[0]];
+      }
+      // a plausible-but-wrong alternative: reversed-sorted
+      const reversed = [...sorted].reverse();
+      const options = [
+        { tree: { '{0}': sorted },   ok: true,
+          fb: `Right. Re-ordered by parameter along the curve: ${sorted.join(', ')}.` },
+        { tree: { '{0}': jumbled },  ok: false,
+          fb: 'That\'s the input unchanged. Sort Along Curve <em>always</em> re-orders by curve parameter — the input order is discarded.' },
+        { tree: { '{0}': reversed }, ok: false,
+          fb: 'The curve has a direction (start → end). Sort follows that direction; reversing it would need a separate Reverse Curve node first.' },
+      ];
+      // shuffle option order
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
+      return { input: { '{0}': jumbled }, options, _sorted: sorted, _jumbled: jumbled };
+    },
+    note: 'Dynamic: the jumble reshuffles each render so the answer can\'t be memorised. Sort Along Curve is a re-shuffle within one branch — item count and branch count are unchanged.',
+    visual: (eff) => {
+      const w = 300, h = 140;
+      const svg = svgRoot(w, h);
+      const jumbled = eff._jumbled || eff.input['{0}'];
+      const sorted = eff._sorted || [...jumbled].sort();
+      const n = sorted.length;
+      // the guide curve (a gentle S)
+      svg.appendChild(svgEl('path', {
+        d: 'M 20 95 C 70 30, 130 130, 200 50 S 270 90, 280 70',
+        stroke: 'var(--color-text-secondary)', class: 'stroke',
+      }));
+      // direction arrow at the end
+      svg.appendChild(svgEl('path', {
+        d: 'M 272 66 L 282 70 L 274 76',
+        class: 'stroke', stroke: 'var(--color-text-secondary)',
+      }));
+      // sample points evenly along curve param (use a precomputed sample)
+      // we'll place sorted[i] at fraction i/(n-1) on the parametric curve.
+      // approximate with bezier sampling: lerp control polygon for simplicity.
+      function samplePt(t) {
+        // four-segment piecewise approximation matching the path above
+        const path = [[20,95],[60,55],[120,95],[160,70],[200,55],[240,75],[280,70]];
+        const segIdx = Math.min(Math.floor(t * (path.length - 1)), path.length - 2);
+        const segT = t * (path.length - 1) - segIdx;
+        const a = path[segIdx], b = path[segIdx + 1];
+        return [a[0] + (b[0] - a[0]) * segT, a[1] + (b[1] - a[1]) * segT];
+      }
+      // draw each point at its TRUE position on the curve, but LABEL it with its
+      // (jumbled) input order. The point's color matches the sorted label so you
+      // can see the curve already implies an order.
+      sorted.forEach((label, i) => {
+        const t = (i + 0.5) / n;
+        const [px, py] = samplePt(t);
+        const c = itemColor(label).fg;
+        // the dot at the curve point
+        svg.appendChild(svgEl('circle', { cx: px, cy: py, r: 5.5, fill: c, class: 'item-dot' }));
+        // its label as it appears IN THE INPUT (its position in the jumbled list)
+        // — so the viewer sees both the spatial order and the messy input order.
+        const inputIdx = jumbled.indexOf(label);
+        const tl = svgEl('text', { x: px, y: py - 10, 'text-anchor': 'middle', class: 'lbl', fill: c });
+        tl.textContent = label + '  (input #' + (inputIdx + 1) + ')';
+        svg.appendChild(tl);
+      });
+      return svg;
+    },
+  },
+
+  {
+    id: 'L50', tier: 3, topic: 'practical', mechanic: 'multiple-choice',
+    title: 'Polyline — graft turns one line into N nothings',
+    prompt: 'The <code>Polyline</code> node treats <strong>all points on one branch</strong> as the vertices of a single polyline. You have 5 ordered corner points on one branch and it draws the outline of a house. Someone adds <code>Graft</code> just before Polyline. What does the output look like?',
+    colorize: true,
+    tree: { '{0}': ['corner-1','corner-2','corner-3','corner-4','corner-5'] },
+    choices: [
+      { label: 'Same house — graft doesn\'t change the geometry',  ok: false,
+        fb: 'Graft re-buckets the points: each one ends up alone on its own branch. Polyline now sees 5 separate "branches of one point" instead of one branch of five.' },
+      { label: 'Five degenerate polylines, one vertex each',       ok: true,
+        fb: 'Right. After graft each branch holds one point. A polyline needs ≥2 vertices to be a line at all — you get 5 single-point "lines" (i.e. nothing visible).' },
+      { label: 'One polyline connecting all five points smoothly', ok: false,
+        fb: 'That\'s what the un-grafted input gave you. Grafting splits the branch, and Polyline operates per branch.' },
+      { label: 'A 5-pointed star (graft reshuffles vertex order)', ok: false,
+        fb: 'Graft preserves order — it doesn\'t reshuffle. The damage here is structural, not order-based.' },
+    ],
+    cols: 2,
+    note: 'Sibling of L43 (Loft after graft). Polyline / Loft / Join Curves / Boundary Surface all share the same failure mode: per-branch nodes degenerate when their inputs are over-grafted.',
+    reveal: { transform: 'graft' },
+    visual: (eff) => {
+      const w = 280, h = 160;
+      const svg = svgRoot(w, h);
+      // house outline: 5 corners forming a simple pentagon-house shape
+      const corners = [
+        { label: 'corner-1', x: 60,  y: 130 },  // bottom-left
+        { label: 'corner-2', x: 220, y: 130 },  // bottom-right
+        { label: 'corner-3', x: 220, y: 70 },   // top-right
+        { label: 'corner-4', x: 140, y: 30 },   // peak
+        { label: 'corner-5', x: 60,  y: 70 },   // top-left
+      ];
+      // closed polyline path
+      let d = 'M ' + corners[0].x + ' ' + corners[0].y;
+      for (let i = 1; i < corners.length; i++) d += ' L ' + corners[i].x + ' ' + corners[i].y;
+      d += ' Z';
+      svg.appendChild(svgEl('path', {
+        d, fill: 'var(--color-background-tertiary)', opacity: 0.5,
+        stroke: 'var(--color-text-secondary)', class: 'stroke',
+      }));
+      // colored dots at each corner with label
+      for (const c of corners) {
+        const col = itemColor(c.label).fg;
+        svg.appendChild(svgEl('circle', { cx: c.x, cy: c.y, r: 5, fill: col, class: 'item-dot' }));
+        // label position: nudge outward from the centroid (140, 90) for legibility
+        const cx = 140, cy = 90;
+        const dx = c.x - cx, dy = c.y - cy;
+        const len = Math.hypot(dx, dy) || 1;
+        const tx = c.x + (dx / len) * 18;
+        const ty = c.y + (dy / len) * 18 + 3;
+        const t = svgEl('text', { x: tx, y: ty, 'text-anchor': 'middle', class: 'lbl', fill: col });
+        t.textContent = c.label;
+        svg.appendChild(t);
+      }
+      return svg;
+    },
+  },
 ];
 
 /* ============================================================
