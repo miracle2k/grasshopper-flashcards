@@ -1378,10 +1378,10 @@ const LESSONS = [
       transform: (input) => NODES.reverse(input),
       correctFb: (input) => `Right. Reverse flips the ${input['{0}'].length} items end-to-end in the same branch.`,
       distractorFns: [
-        // (a) grafted: split into individual branches in original order
-        (input) => NODES.graft(input),
-        // (b) identity: items unchanged
-        (input) => ({ '{0}': [...input['{0}']] }),
+        // grafted: split into individual branches in original order
+        (input) => ({ tree: NODES.graft(input), fb: 'That\'s a graft — splits one branch into many.' }),
+        // identity: items unchanged
+        (input) => ({ tree: { '{0}': [...input['{0}']] }, fb: 'Reverse always changes the order.' }),
       ],
     }),
     note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs where the reverse pattern is the rule, not the specific letters.',
@@ -1482,14 +1482,20 @@ const LESSONS = [
       correctFb: (input, correct) =>
         `Right. All ${correct['{0}'].length} items, in branch order, on one branch.`,
       distractorFns: [
-        // (a) split into two branches with some items in each
+        // split into two branches with some items in each
         (input, correct) => {
           const items = correct['{0}'];
           const mid = Math.max(1, Math.floor(items.length / 2));
-          return { '{0}': items.slice(0, mid), '{1}': items.slice(mid) };
+          return {
+            tree: { '{0}': items.slice(0, mid), '{1}': items.slice(mid) },
+            fb: 'Flatten doesn\'t split items between branches; it gathers them all into one.',
+          };
         },
-        // (b) all items in a deeper path like {0;0}
-        (input, correct) => ({ '{0;0}': [...correct['{0}']] }),
+        // all items in a deeper path like {0;0}
+        (input, correct) => ({
+          tree: { '{0;0}': [...correct['{0}']] },
+          fb: 'Flatten lifts back to {0} — no inner depth survives.',
+        }),
       ],
     }),
     note: 'DEFAULT example preserved; 🎲 generates fresh nested inputs. The rule (collapse to one branch in order) holds across every input.',
@@ -1653,10 +1659,16 @@ const LESSONS = [
       correctFb: (input, correct) =>
         `Right. Every {0;n} collapses to {0}; items concatenate in order (${correct['{0}'].length} total).`,
       distractorFns: [
-        // (a) input unchanged
-        (input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, [...v]])),
-        // (b) all paths become empty {}
-        (input, correct) => ({ '{}': [...correct['{0}']] }),
+        // input unchanged
+        (input) => ({
+          tree: Object.fromEntries(Object.entries(input).map(([k, v]) => [k, [...v]])),
+          fb: 'Trim modifies the paths — the input doesn\'t stay as-is.',
+        }),
+        // all paths become empty {}
+        (input, correct) => ({
+          tree: { '{}': [...correct['{0}']] },
+          fb: 'Trim leaves at least one digit; it doesn\'t produce empty paths.',
+        }),
       ],
     }),
     note: 'DEFAULT example preserved; 🎲 generates fresh grafted inputs of varying width. Trim (1) always collapses one level.',
@@ -1825,17 +1837,20 @@ const LESSONS = [
       correctFb: (input) =>
         `Right — every one of the ${input['{0}'].length} items gets its own branch.`,
       distractorFns: [
-        // (a) partition into pairs (groups of 2)
+        // partition into pairs (groups of 2)
         (input) => {
           const items = input['{0}'];
           const out = {};
           for (let i = 0; i < items.length; i += 2) {
             out['{0;' + (i / 2 | 0) + '}'] = items.slice(i, i + 2);
           }
-          return out;
+          return { tree: out, fb: 'That\'s a partition (grouping), not a graft. Graft gives ONE item per new branch.' };
         },
-        // (b) identity — no depth added
-        (input) => ({ '{0}': [...input['{0}']] }),
+        // identity — no depth added
+        (input) => ({
+          tree: { '{0}': [...input['{0}']] },
+          fb: 'Graft always adds a level of depth — items don\'t stay on the same branch.',
+        }),
       ],
     }),
     note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs. Simpler than L51 (no variants here) — pure predict-the-graft drill.',
@@ -2964,16 +2979,25 @@ function genChooseNode({ inputGen, answer, transform }) {
   };
 }
 
-/** Generator helper for predict-output lessons. distractorFns: array of
- *  (input, correct) => tree. The first option is always correct. */
-function genPredict({ inputGen, transform, correctFb, distractorFns, shuffleOpts = true }) {
+/** Generator helper for predict-output lessons.
+ *  distractorFns: array of (input, correct) => tree OR (input, correct) => {tree, fb}.
+ *  Bare trees get a generic fallback fb; explicit {tree, fb} is preferred. */
+function genPredict({ inputGen, transform, correctFb, distractorFns, defaultFb, shuffleOpts = true }) {
   return () => {
     const input = inputGen();
     const correct = transform(input);
-    const distractors = distractorFns.map(d => d(input, correct));
+    const distractorOpts = distractorFns.map(d => {
+      const r = d(input, correct);
+      // accept either a bare tree (object whose keys look like '{...}' paths)
+      // or a wrapped { tree, fb } option object
+      if (r && r.tree && typeof r.tree === 'object') {
+        return { tree: r.tree, ok: false, fb: r.fb || defaultFb || 'That isn\'t what this op produces here.' };
+      }
+      return { tree: r, ok: false, fb: defaultFb || 'That isn\'t what this op produces here.' };
+    });
     const opts = [
       { tree: correct, ok: true, fb: typeof correctFb === 'function' ? correctFb(input, correct) : correctFb },
-      ...distractors,
+      ...distractorOpts,
     ];
     return { input, options: shuffleOpts ? shuffle(opts) : opts };
   };
