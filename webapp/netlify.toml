@@ -1,0 +1,10 @@
+[build]
+  base    = "webapp"
+  command = "npm run build"
+  publish = "webapp/dist"
+
+# SPA fallback so deep links don't 404 in production.
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200

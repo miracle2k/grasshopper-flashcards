@@ -1,0 +1,19 @@
+{
+  "name": "Grasshopper Flashbards",
+  "short_name": "Flashbards",
+  "description": "Drill Grasshopper data-tree intuition with quick flash cards and a free-play sandbox.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fafaf7",
+  "theme_color": "#fafaf7",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
