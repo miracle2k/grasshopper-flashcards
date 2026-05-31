@@ -1431,6 +1431,8 @@ const LESSONS = [
       Flatten:  'Flatten goes the other way — many branches to one.',
       Simplify: 'Simplify never adds depth, only trims.',
     },
+    generate: genChooseNode({ inputGen: () => inputGens.flatList(3, 5), answer: 'graft' }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs where Graft is still the answer.',
   },
   /* ---------- THE UNDO: FLATTEN ---------- */
   {
@@ -1446,6 +1448,8 @@ const LESSONS = [
       Graft:    'Graft goes the opposite way — more branches, not fewer.',
       Simplify: 'Simplify only trims shared leading digits; the branches would stay separate.',
     },
+    generate: genChooseNode({ inputGen: () => inputGens.graftedList(3, 5), answer: 'flatten' }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh grafted inputs where Flatten is still the answer.',
   },
   {
     id: 'L13', tier: 2, topic: 'flatten', mechanic: 'predict-output',
@@ -1550,7 +1554,8 @@ const LESSONS = [
       Flatten:  'Flatten goes the wrong way — it would merge, making the mismatch worse.',
       Simplify: 'Simplify just trims path digits; it doesn\'t change the branching count.',
     },
-    note: 'This is the "why graft exists" lesson — wrong matching is the real motivation.',
+    generate: genChooseNode({ inputGen: () => inputGens.flatList(3, 5), answer: 'graft' }),
+    note: 'DEFAULT example preserved (the "why graft exists" motivation); 🎲 generates fresh flat-list inputs where Graft is still the answer.',
   },
 
   /* ---------- PATH SURGERY ---------- */
@@ -1565,8 +1570,10 @@ const LESSONS = [
     feedback: {
       Simplify: 'Right. Simplify removes the shared leading digits across every branch.',
       Trim:     'Trim removes from the <em>end</em> of each path, not the start.',
-      Flatten:  'Flatten would merge all three branches into one.',
+      Flatten:  'Flatten would merge all the branches into one.',
     },
+    generate: genChooseNode({ inputGen: () => inputGens.sharedPrefixTree(), answer: 'simplify' }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh shared-prefix trees where Simplify is still the answer.',
   },
   {
     id: 'L21', tier: 3, topic: 'paths', mechanic: 'predict-output',
@@ -1592,10 +1599,12 @@ const LESSONS = [
     answer: 'Sort',
     feedback: {
       Sort:    'Right. Items got alphabetised within the same branch.',
-      Reverse: 'Reverse would give d,b,a,c — order flipped, not sorted.',
+      Reverse: 'Reverse flips the order end-to-end; this output isn\'t the input flipped.',
       Shift:   'Shift just rotates; the order pattern wouldn\'t become alphabetical.',
       Graft:   'Graft changes the branch count, not the item order.',
     },
+    generate: genChooseNode({ inputGen: () => inputGens.scrambledList(3, 5), answer: 'sort' }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh scrambled inputs where Sort is still the answer.',
   },
   {
     id: 'L23', tier: 3, topic: 'debug', mechanic: 'choose-node',
@@ -1608,9 +1617,11 @@ const LESSONS = [
     feedback: {
       Shift:   'Right. Items rotated by one — what was first moved to the end.',
       Sort:    'Already alphabetical before, so sort would not change it.',
-      Reverse: 'Reverse would give d,c,b,a.',
+      Reverse: 'Reverse flips the order end-to-end; this output isn\'t the input flipped.',
       Cull:    'Cull would remove items; the count is unchanged.',
     },
+    generate: genChooseNode({ inputGen: () => inputGens.flatList(3, 5), answer: 'shift' }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh ordered-list inputs where Shift (rotate by 1) is still the answer.',
   },
 
   /* ---------- TAP-ROWS / RECOGNISE ---------- */
@@ -1716,9 +1727,11 @@ const LESSONS = [
     feedback: {
       Flatten:  'Right — the inner level disappears, items are merged in order.',
       Graft:    'Graft adds depth; this lost depth.',
-      Simplify: 'Simplify would have kept the inner level, just renumbered prefixes. Here {0;0} and {0;1} merged into one branch — that\'s flatten.',
+      Simplify: 'Simplify would have kept the inner level, just renumbered prefixes. Here the inner branches merged into one — that\'s flatten.',
       Cull:     'Cull removes items; here every item is preserved.',
     },
+    generate: genChooseNode({ inputGen: () => inputGens.graftedList(3, 4), answer: 'flatten' }),
+    note: 'DEFAULT example preserved; 🎲 generates fresh multi-branch inputs where Flatten is still the answer.',
   },
 
   /* ---------- ONE-DRAWER MORE ---------- */
