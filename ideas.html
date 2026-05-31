@@ -1526,6 +1526,25 @@ function setFeedback(card, ok, html) {
 }
 
 /* --- MC: tree (optional) + choices --- */
+/**
+ * Wire a choice button to the resolve-with-retry pattern.
+ * Wrong: mark+disable that button only, leave others active so the user can retry.
+ * Right: lock everything in.
+ */
+function wireChoice(btn, wrap, card, ok, fb) {
+  btn.addEventListener('click', () => {
+    if (ok) {
+      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
+      btn.classList.add('correct');
+      setFeedback(card, true, fb);
+    } else {
+      btn.disabled = true;
+      btn.classList.add('wrong');
+      setFeedback(card, false, fb);
+    }
+  });
+}
+
 function renderMC(card, L) {
   if (L.tree && Object.keys(L.tree).length) {
     card.appendChild(renderOutline(L.tree, { compact: true }));
@@ -1538,11 +1557,7 @@ function renderMC(card, L) {
   for (const c of L.choices) {
     const btn = document.createElement('button');
     btn.innerHTML = c.label;
-    btn.addEventListener('click', () => {
-      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
-      btn.classList.add(c.ok ? 'correct' : 'wrong');
-      setFeedback(card, c.ok, c.fb);
-    });
+    wireChoice(btn, wrap, card, c.ok, c.fb);
     wrap.appendChild(btn);
   }
   card.appendChild(wrap);
@@ -1558,11 +1573,7 @@ function renderPredict(card, L) {
     const btn = document.createElement('button');
     btn.className = 'choice-outline';
     btn.appendChild(renderOutline(opt.tree, { compact: true }));
-    btn.addEventListener('click', () => {
-      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
-      btn.classList.add(opt.ok ? 'correct' : 'wrong');
-      setFeedback(card, opt.ok, opt.fb);
-    });
+    wireChoice(btn, wrap, card, opt.ok, opt.fb);
     wrap.appendChild(btn);
   }
   card.appendChild(wrap);
@@ -1576,12 +1587,8 @@ function renderChooseNode(card, L) {
   for (const name of L.options) {
     const btn = document.createElement('button');
     btn.textContent = name;
-    btn.addEventListener('click', () => {
-      const ok = (name === L.answer);
-      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
-      btn.classList.add(ok ? 'correct' : 'wrong');
-      setFeedback(card, ok, L.feedback[name] || '');
-    });
+    const ok = (name === L.answer);
+    wireChoice(btn, wrap, card, ok, L.feedback[name] || '');
     wrap.appendChild(btn);
   }
   card.appendChild(wrap);
@@ -1596,11 +1603,7 @@ function renderSequence(card, L) {
   for (const opt of L.options) {
     const btn = document.createElement('button');
     btn.innerHTML = opt.label;
-    btn.addEventListener('click', () => {
-      wrap.querySelectorAll('button').forEach(b => b.disabled = true);
-      btn.classList.add(opt.ok ? 'correct' : 'wrong');
-      setFeedback(card, opt.ok, opt.fb);
-    });
+    wireChoice(btn, wrap, card, opt.ok, opt.fb);
     wrap.appendChild(btn);
   }
   card.appendChild(wrap);
