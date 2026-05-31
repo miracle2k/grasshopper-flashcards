@@ -1,0 +1,77 @@
+.app {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-background);
+}
+
+.statusSafe {
+  height: var(--safe-top);
+  background: var(--color-background);
+}
+
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  /* leave room for the fixed tab bar + the iOS home-indicator safe area. */
+  padding-bottom: calc(64px + var(--safe-bottom) + 12px);
+  -webkit-overflow-scrolling: touch;
+}
+
+/* iOS-style large title that collapses to a compact one on scroll.
+   We don't implement true scroll-shrinking (CSS-only) — instead we use
+   `position: sticky` so the title slides up under a translucent bar that
+   takes over on scroll. Same effect, simpler implementation. */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--color-surface-translucent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  padding: 0 16px;
+  border-bottom: 1px solid transparent;
+  transition: border-color 200ms ease;
+}
+.header.scrolled {
+  border-bottom-color: var(--color-border-tertiary);
+}
+.compactRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--color-text-primary);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+  margin-top: calc(-44px); /* overlay on large title */
+}
+.compactRow.show { opacity: 1; }
+
+.largeTitle {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--color-text-primary);
+  padding: 8px 0 12px;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.largeTitle.hide {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.tabContent {
+  /* smooth cross-fade as the user switches tabs */
+  animation: tabIn 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes tabIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}

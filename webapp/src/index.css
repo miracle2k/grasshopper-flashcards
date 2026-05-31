@@ -1,0 +1,201 @@
+:root {
+  /* design tokens — modeled on ideas.html so the iOS app inherits the same hand-feel */
+  --color-background:           #fafaf7;
+  --color-background-secondary: #f1efe9;
+  --color-background-tertiary:  #e7e4dc;
+  --color-background-info:      #e3eaf6;
+  --color-background-success:   #e2efe4;
+  --color-background-danger:    #f6e3e3;
+  --color-background-warning:   #f6efe0;
+
+  --color-surface:              #ffffff;
+  --color-surface-elev:         #ffffff;
+  --color-surface-translucent:  rgba(255, 255, 255, 0.78);
+
+  --color-text-primary:         #1f1d18;
+  --color-text-secondary:       #4a4740;
+  --color-text-tertiary:        #8a857a;
+  --color-text-quaternary:      #b6b1a6;
+  --color-text-info:            #2e57a5;
+  --color-text-success:         #2e7a45;
+  --color-text-danger:          #a23838;
+  --color-text-warning:         #8a6a1c;
+
+  --color-tabbar-active:        #007aff; /* iOS systemBlue */
+  --color-tabbar-inactive:      #8a857a;
+
+  --color-border-primary:       #d8d4c8;
+  --color-border-secondary:     #e2dfd5;
+  --color-border-tertiary:      #ecebe4;
+
+  --border-radius-sm: 4px;
+  --border-radius-md: 8px;
+  --border-radius-lg: 14px;
+  --border-radius-xl: 18px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
+
+  --shadow-card: 0 1px 2px rgba(20, 18, 12, 0.04), 0 4px 18px rgba(20, 18, 12, 0.04);
+  --shadow-tabbar: 0 -1px 0 rgba(20, 18, 12, 0.08);
+
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --tabbar-h: 56px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background:           #1a1814;
+    --color-background-secondary: #232017;
+    --color-background-tertiary:  #2c2820;
+    --color-background-info:      #1f2c44;
+    --color-background-success:   #1c2e23;
+    --color-background-danger:    #3a2222;
+    --color-background-warning:   #3a3020;
+
+    --color-surface:              #1f1c16;
+    --color-surface-elev:         #25221b;
+    --color-surface-translucent:  rgba(31, 28, 22, 0.78);
+
+    --color-text-primary:         #ece9df;
+    --color-text-secondary:       #c2bdb0;
+    --color-text-tertiary:        #8c8778;
+    --color-text-quaternary:      #5b574c;
+    --color-text-info:            #9ab8ee;
+    --color-text-success:         #8fc89e;
+    --color-text-danger:          #e0928f;
+    --color-text-warning:         #d9bd7c;
+
+    --color-tabbar-active:        #0a84ff; /* iOS systemBlue dark */
+    --color-tabbar-inactive:      #8c8778;
+
+    --color-border-primary:       #3a352a;
+    --color-border-secondary:     #2f2b22;
+    --color-border-tertiary:      #28251d;
+
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.5), 0 4px 18px rgba(0,0,0,0.3);
+    --shadow-tabbar: 0 -1px 0 rgba(255, 255, 255, 0.06);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--color-background);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+body {
+  /* iOS rubber-band background tint when over-scrolling. */
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  min-height: 100%;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+a { color: var(--color-text-info); }
+
+/* shared outline styles — used by the Outline component plus the
+   mini-outlines inside choice tiles. Selectors are global so a single
+   stylesheet handles every place a tree gets rendered. */
+.gh-outline {
+  background: var(--color-background-secondary);
+  border-radius: var(--border-radius-md);
+  padding: 10px 12px;
+  font-size: 13px;
+  overflow-x: auto;
+}
+.gh-outline.compact { padding: 8px 10px; font-size: 12.5px; }
+.gh-outline.flush { background: transparent; padding: 0; }
+
+.gh-row {
+  display: flex;
+  align-items: center;
+  line-height: 1.95;
+  white-space: nowrap;
+  min-height: 22px;
+  padding-right: 4px;
+  position: relative;
+}
+.gh-row .gh-path {
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  display: inline-flex; align-items: center; gap: 6px;
+  flex: 0 0 auto;
+}
+.gh-row .gh-folder-icon {
+  width: 14px; height: 14px;
+  flex: 0 0 14px;
+  color: var(--color-text-tertiary);
+}
+.gh-row .gh-pills {
+  margin-left: 10px;
+  display: inline-flex; flex-wrap: wrap; gap: 4px;
+}
+.gh-row.gh-row-items .gh-pills { margin-left: 0; }
+
+.gh-pill {
+  display: inline-flex; align-items: center;
+  padding: 1px 9px;
+  background: var(--color-background-info);
+  color: var(--color-text-info);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: var(--font-mono);
+  user-select: none;
+  cursor: default;
+  transition: transform 380ms cubic-bezier(.2,.7,.2,1), opacity 200ms ease;
+}
+.gh-pill.drag { cursor: grab; touch-action: none; }
+.gh-pill.drag:active { cursor: grabbing; }
+.gh-pill.flying {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  transition: none;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+}
+.gh-pill.ghost { opacity: 0; }
+.gh-pill.kept {
+  outline: 2px solid var(--color-text-info);
+  outline-offset: 1px;
+}
+
+.gh-new-zone {
+  /* Defined as a global hook so drag hit-testing in usePointerDrag can match
+     it by className without the CSS-module hash. The visual rules live in
+     mechanics' Mechanics.module.css (.newZone). */
+}
+
+.gh-drop {
+  margin-left: 10px;
+  display: inline-flex; align-items: center;
+  min-width: 64px; min-height: 28px;
+  border: 1px dashed var(--color-border-primary);
+  border-radius: 4px;
+  padding: 2px 8px;
+  gap: 4px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.gh-drop.over {
+  background: var(--color-background-info);
+  border-color: var(--color-text-info);
+}
