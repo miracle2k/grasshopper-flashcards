@@ -1362,9 +1362,9 @@ const LESSONS = [
 
   /* ---------- ONE-DRAWER OPERATIONS ---------- */
   {
-    id: 'L04', tier: 2, topic: 'one-drawer', mechanic: 'predict-output',
+    id: 'L04', tier: 2, topic: 'one-drawer',
     title: 'Reverse a list',
-    prompt: 'Reverse runs on this list. Pick the output.',
+    mechanic: 'predict-output',
     // DEFAULT example preserved
     input: { '{0}': ['a','b','c','d'] },
     options: [
@@ -1378,13 +1378,25 @@ const LESSONS = [
       transform: (input) => NODES.reverse(input),
       correctFb: (input) => `Right. Reverse flips the ${input['{0}'].length} items end-to-end in the same branch.`,
       distractorFns: [
-        // grafted: split into individual branches in original order
         (input) => ({ tree: NODES.graft(input), fb: 'That\'s a graft — splits one branch into many.' }),
-        // identity: items unchanged
         (input) => ({ tree: { '{0}': [...input['{0}']] }, fb: 'Reverse always changes the order.' }),
       ],
     }),
-    note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs where the reverse pattern is the rule, not the specific letters.',
+    variants: [
+      {
+        label: 'Pick the result',
+        mechanic: 'predict-output',
+        prompt: 'Reverse runs on this list. <strong>Pick</strong> the output.',
+      },
+      {
+        label: 'Build the reverse',
+        mechanic: 'place-build',
+        prompt: 'Reverse runs on this list. <strong>Build</strong> the output: drop items into the output branch, last input first.',
+        goal: 'reverse',
+        hint: 'Reverse keeps one branch. The first item to drop is the LAST item in the input.',
+      },
+    ],
+    note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs. Two output mechanics share the same input.',
   },
 
   /* ---------- THE REVEAL: GRAFT ---------- */
@@ -1465,9 +1477,9 @@ const LESSONS = [
     note: 'DEFAULT example preserved; 🎲 generates fresh grafted inputs where Flatten is still the answer.',
   },
   {
-    id: 'L13', tier: 2, topic: 'flatten', mechanic: 'predict-output',
+    id: 'L13', tier: 2, topic: 'flatten',
     title: 'Flatten across branches',
-    prompt: 'Flatten runs. Pick the output.',
+    mechanic: 'predict-output',
     // DEFAULT example preserved
     input: { '{0;0}':['a','b'], '{0;1}':['c'], '{1;0}':['d'] },
     options: [
@@ -1476,6 +1488,20 @@ const LESSONS = [
       { tree: { '{0;0}':['a','b','c','d'] }, ok: false, fb: 'Flatten lifts back to {0} — no inner depth survives.' },
     ],
     reveal: { transform: 'flatten' },
+    variants: [
+      {
+        label: 'Pick the result',
+        mechanic: 'predict-output',
+        prompt: 'Flatten runs. <strong>Pick</strong> the output.',
+      },
+      {
+        label: 'Build the flatten',
+        mechanic: 'place-build',
+        prompt: 'Flatten runs. <strong>Build</strong> the output: drop every item into the single output branch in branch order.',
+        goal: 'flatten',
+        hint: 'Walk the input branches top-to-bottom; within each branch, take items in order.',
+      },
+    ],
     generate: genPredict({
       inputGen: () => inputGens.nestedMulti(),
       transform: (input) => NODES.flatten(input),
@@ -1498,7 +1524,7 @@ const LESSONS = [
         }),
       ],
     }),
-    note: 'DEFAULT example preserved; 🎲 generates fresh nested inputs. The rule (collapse to one branch in order) holds across every input.',
+    note: 'DEFAULT example preserved; 🎲 generates fresh nested inputs. Two output mechanics share the same input.',
   },
   {
     id: 'L14', tier: 2, topic: 'flatten', mechanic: 'multiple-choice',
@@ -1818,43 +1844,8 @@ const LESSONS = [
     note: 'DEFAULT example preserved; 🎲 generates a fresh tree with folder parents and leaf branches. Rote: branch = line that holds items, not every line drawn.',
   },
 
-  /* ---------- PREDICT VARIETY ---------- */
-  {
-    id: 'L28', tier: 2, topic: 'graft', mechanic: 'predict-output',
-    title: 'Graft a longer list',
-    prompt: 'Graft runs on this list. Pick the output.',
-    // DEFAULT example preserved
-    input: { '{0}':['a','b','c','d'] },
-    options: [
-      { tree: { '{0;0}':['a'],'{0;1}':['b'],'{0;2}':['c'],'{0;3}':['d'] }, ok: true,  fb: 'Right — every item gets its own branch.' },
-      { tree: { '{0;0}':['a','b'],'{0;1}':['c','d'] }, ok: false, fb: 'That\'s "partition" not graft.' },
-      { tree: { '{0}':['a','b','c','d'] }, ok: false, fb: 'Graft always adds a level of depth.' },
-    ],
-    reveal: { transform: 'graft' },
-    generate: genPredict({
-      inputGen: () => inputGens.flatList(3, 5),
-      transform: (input) => NODES.graft(input),
-      correctFb: (input) =>
-        `Right — every one of the ${input['{0}'].length} items gets its own branch.`,
-      distractorFns: [
-        // partition into pairs (groups of 2)
-        (input) => {
-          const items = input['{0}'];
-          const out = {};
-          for (let i = 0; i < items.length; i += 2) {
-            out['{0;' + (i / 2 | 0) + '}'] = items.slice(i, i + 2);
-          }
-          return { tree: out, fb: 'That\'s a partition (grouping), not a graft. Graft gives ONE item per new branch.' };
-        },
-        // identity — no depth added
-        (input) => ({
-          tree: { '{0}': [...input['{0}']] },
-          fb: 'Graft always adds a level of depth — items don\'t stay on the same branch.',
-        }),
-      ],
-    }),
-    note: 'DEFAULT example preserved; 🎲 generates fresh flat-list inputs. Simpler than L51 (no variants here) — pure predict-the-graft drill.',
-  },
+  /* L28 (Graft a longer list) removed — strictly dominated by L51 which
+     does graft as a three-variant showcase with the same dynamic input. */
 
   /* ---------- SEQUENCE: DOUBLE NODES ---------- */
   {
@@ -3442,7 +3433,48 @@ function renderPlace(card, L) {
 /* --- tap-rows: tap multiple rows, check on a confirm --- */
 /* --- place-build: build the output tree by dropping items into a "new branch" zone --- */
 /* Goal-driven: the lesson declares L.goal = 'graft' (each item in its own branch). */
+/* --- place-build: drag items from input into a build target.
+   Supports three goals:
+     'graft'   — each item creates its own new branch (default)
+     'reverse' — single growing branch, validated against reversed input
+     'flatten' — single growing branch, validated against flattened input
+   The "drop zone" UI adapts per goal: graft has "+ new branch" prompts,
+   the other two have "+ next item" into the single output branch. */
 function renderPlaceBuild(card, L) {
+  const goal = L.goal || 'graft';
+
+  // Compute the expected ordered list of items for the target
+  const sourceItems = [];
+  for (const arr of Object.values(L.input)) sourceItems.push(...arr);
+  const expectedOrder = (() => {
+    if (goal === 'reverse') return [...sourceItems].reverse();
+    // graft + flatten both expect input order (graft = one-per-branch;
+    // flatten = all-in-one-branch; both with original sequence preserved)
+    return [...sourceItems];
+  })();
+
+  const goalLabels = {
+    graft: {
+      out: 'Build the output (one item per branch, in input order)',
+      zone: '+ drop next item — graft puts it in its own new branch',
+      successFb: 'Correct — each item now lives in its own branch, in the original order. That\'s graft.',
+      orderFb: 'All items placed, but the order doesn\'t match graft. Graft keeps the original sequence: first item → first new branch.',
+    },
+    reverse: {
+      out: 'Build the output (single branch, items in reverse order)',
+      zone: '+ drop next item — reverse keeps one branch with the input flipped',
+      successFb: 'Correct — one branch, items end-to-end in reverse of the input. That\'s reverse.',
+      orderFb: 'All items placed, but the order isn\'t reversed. Reverse flips the whole sequence.',
+    },
+    flatten: {
+      out: 'Build the output (drop everything into one branch, in branch order)',
+      zone: '+ drop next item — flatten merges every item into one branch',
+      successFb: 'Correct — every item from every input branch lands on a single output branch, in order.',
+      orderFb: 'All items placed, but the order doesn\'t match flatten. Flatten walks branches in order, concatenating their items.',
+    },
+  };
+  const labels = goalLabels[goal] || goalLabels.graft;
+
   // INPUT outline — pills are draggable
   const inputLabel = document.createElement('div');
   inputLabel.className = 'ba-label';
@@ -3466,37 +3498,32 @@ function renderPlaceBuild(card, L) {
 
   const outLabel = document.createElement('div');
   outLabel.className = 'ba-label';
-  outLabel.textContent = 'Build the output (one item per branch)';
+  outLabel.textContent = labels.out;
   card.appendChild(outLabel);
 
-  // Container for branches the user creates
+  // Container for the build target
   const built = document.createElement('div');
   built.className = 'outline';
   built.style.minHeight = '40px';
   card.appendChild(built);
 
-  // Drop zone for creating a new branch
+  // Drop zone
   const newZone = document.createElement('div');
   newZone.className = 'new-branch-zone';
-  newZone.textContent = '+ drop here to start a new branch';
+  newZone.textContent = labels.zone;
   card.appendChild(newZone);
 
-  // State: ordered list of items placed (1 per new branch in graft)
+  // State: ordered list of items placed
   const placed = [];
 
   function check() {
     if (tray.querySelectorAll('.pill.drag').length > 0) return;
-    // Expected output depends on goal
-    const items = [];
-    for (const arr of Object.values(L.input)) items.push(...arr);
-    if (L.goal === 'graft') {
-      const ok = placed.length === items.length &&
-                 placed.every((it, i) => it === items[i]);
-      if (ok) setFeedback(card, true,
-        'Correct — each item now lives in its own branch, in the original order. That\'s graft.');
-      else if (placed.length === items.length)
-        setFeedback(card, false,
-          'All items placed, but the order doesn\'t match graft. Graft keeps the original sequence: first item → first new branch.');
+    const ok = placed.length === expectedOrder.length &&
+               placed.every((it, i) => it === expectedOrder[i]);
+    if (ok) {
+      setFeedback(card, true, labels.successFb);
+    } else if (placed.length === expectedOrder.length) {
+      setFeedback(card, false, labels.orderFb);
     }
   }
 
@@ -3505,15 +3532,20 @@ function renderPlaceBuild(card, L) {
     if (placed.length === 0) {
       const empty = document.createElement('div');
       empty.style.cssText = 'color:var(--color-text-tertiary); font-size:12px; padding:6px; font-style:italic;';
-      empty.textContent = '(no branches yet)';
+      empty.textContent = '(no items yet)';
       built.appendChild(empty);
       return;
     }
-    // synthesize a tree { '{0;0}': [item0], '{0;1}': [item1], ... }
-    const tree = {};
-    placed.forEach((it, i) => { tree['{0;' + i + '}'] = [it]; });
+    // synthesize a tree based on goal
+    let tree;
+    if (goal === 'graft') {
+      tree = {};
+      placed.forEach((it, i) => { tree['{0;' + i + '}'] = [it]; });
+    } else {
+      // reverse and flatten both write to a single output branch
+      tree = { '{0}': [...placed] };
+    }
     const out = renderOutline(tree);
-    // unwrap so we just transplant rows into our `.outline` container
     while (out.firstChild) built.appendChild(out.firstChild);
   }
   renderBuilt();
