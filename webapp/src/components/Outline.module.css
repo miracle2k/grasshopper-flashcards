@@ -1,0 +1,5 @@
+/* Module-scoped wrapper only; the actual row/pill classes live in index.css
+   as the global .gh-* selectors so they can be reused by other components
+   (sandbox + mini outlines inside choice tiles) without import gymnastics. */
+
+.host { display: block; }

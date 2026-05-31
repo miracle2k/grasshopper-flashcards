@@ -1,0 +1,151 @@
+/* Shared CSS module for the mechanic components. Each component imports the
+   matching class so module hashing keeps these scoped — but the rules are
+   intentionally collected here because the mechanics are siblings and reuse
+   most layout primitives (choice grid, before/after, feedback strip). */
+
+.prompt {
+  font-size: 15px;
+  color: var(--color-text-primary);
+  line-height: 1.45;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.feedback {
+  font-size: 13.5px;
+  min-height: 18px;
+}
+.feedbackOk { color: var(--color-text-success); }
+.feedbackBad { color: var(--color-text-danger); }
+
+/* shared choice grid */
+.choices {
+  display: grid;
+  gap: 10px;
+}
+.choices.cols1 { grid-template-columns: 1fr; }
+.choices.cols2 { grid-template-columns: 1fr 1fr; }
+.choices.cols3 { grid-template-columns: repeat(3, 1fr); }
+.choices.cols4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 460px) {
+  .choices.cols3, .choices.cols4 { grid-template-columns: 1fr 1fr; }
+}
+
+.choiceBtn {
+  appearance: none;
+  border: 1px solid var(--color-border-secondary);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border-radius: var(--border-radius-md);
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  min-height: 44px;
+  transition: background 120ms ease, border-color 120ms ease, transform 80ms ease, opacity 120ms ease;
+}
+.choiceBtn:active:not(:disabled) { transform: scale(0.97); }
+.choiceBtn.correct {
+  background: var(--color-background-success);
+  color: var(--color-text-success);
+  border-color: transparent;
+}
+.choiceBtn.wrong {
+  background: var(--color-background-danger);
+  color: var(--color-text-danger);
+  border-color: transparent;
+  opacity: 0.65;
+}
+.choiceBtn:disabled { cursor: default; }
+
+/* choice tiles that contain mini outlines (predict-output) */
+.outlineChoice {
+  appearance: none;
+  border: 1px solid var(--color-border-secondary);
+  background: var(--color-surface);
+  border-radius: var(--border-radius-md);
+  padding: 10px;
+  text-align: left;
+  transition: border-color 120ms ease, background 120ms ease, transform 80ms ease, opacity 120ms ease;
+  min-height: 44px;
+  cursor: pointer;
+}
+.outlineChoice:active:not(:disabled) { transform: scale(0.985); }
+.outlineChoice.correct { background: var(--color-background-success); border-color: transparent; }
+.outlineChoice.wrong   { background: var(--color-background-danger);  border-color: transparent; opacity: 0.65; }
+
+/* before/after layout for choose-node */
+.baGrid {
+  display: grid;
+  grid-template-columns: 1fr 24px 1fr;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 520px) {
+  .baGrid { grid-template-columns: 1fr; }
+  .baArrow { transform: rotate(90deg); justify-self: center; }
+}
+.baLabel {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.baArrow {
+  color: var(--color-text-quaternary);
+  font-size: 18px;
+  text-align: center;
+}
+
+.sectionLabel {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 6px 0 4px;
+}
+
+.checkBtn {
+  appearance: none;
+  background: var(--color-background-info);
+  color: var(--color-text-info);
+  border: none;
+  padding: 10px 16px;
+  border-radius: var(--border-radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  align-self: flex-start;
+  min-height: 44px;
+  transition: transform 80ms ease, opacity 120ms ease;
+}
+.checkBtn:active:not(:disabled) { transform: scale(0.97); }
+.checkBtn:disabled { opacity: 0.5; cursor: default; }
+
+.newZone {
+  border: 1px dashed var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  padding: 14px 12px;
+  text-align: center;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  font-style: italic;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  touch-action: none;
+}
+.newZone.over {
+  background: var(--color-background-info);
+  color: var(--color-text-info);
+  border-color: var(--color-text-info);
+}
+
+.arrowDown {
+  text-align: center;
+  color: var(--color-text-quaternary);
+  font-size: 18px;
+  margin: 4px 0 2px;
+}
