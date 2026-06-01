@@ -252,47 +252,37 @@
   transform: none;
 }
 
-/* Build mode — drop slots inside the panel and the number tray below. */
-.skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  font-size: 12px;
-}
-.slot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 6px;
-  border: 1px dashed var(--color-border-primary);
-  background: var(--color-surface);
-  color: var(--color-text-quaternary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  touch-action: none;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-.slot:global(.over) {
-  /* `.over` is toggled by the drag hook as an unhashed global class */
-  background: var(--color-background-info);
-  border-color: var(--color-text-info);
-  color: var(--color-text-info);
-}
-.slotWrong {
-  animation: slotShake 320ms;
-  border-color: var(--color-text-danger);
-  background: var(--color-background-danger);
-  color: var(--color-text-danger);
-}
+/* Build mode — the panel now renders a real interactive Outline. We only
+   need to skin the pill that lands inside a branch (slotFilled) and the
+   shake animation when the user drops a count that has no place in the
+   expected tree. */
 .slotFilled {
   background: var(--color-background-success);
   color: var(--color-text-success);
   border: 1px solid transparent;
+}
+/* When the user hovers the drag ghost over a filled pill we light up the
+   pill so it reads as "drop here to REPLACE this count" — same hover tint
+   the dashed drop slot uses. */
+.slotFilled:global(.over) {
+  outline: 2px solid var(--color-text-info);
+  outline-offset: 1px;
+}
+/* The interactive Outline gives the panel more vertical height than the
+   pick-mode panel; relax the panel min-height + alignment so an empty
+   tree (just the "+ branch" affordance) sits comfortably. */
+.panelBody:has(:global(.gh-outline)) {
+  align-items: stretch;
+  text-align: left;
+}
+/* Applied imperatively to the dashed slot when the user just dropped a
+   number that has no place in the expected tree. Subtle shake + danger
+   tint; the slot stays droppable. */
+.dropWrong {
+  animation: slotShake 320ms;
+  border-color: var(--color-text-danger) !important;
+  background: var(--color-background-danger) !important;
+  color: var(--color-text-danger) !important;
 }
 @keyframes slotShake {
   0%, 100% { transform: translateX(0); }

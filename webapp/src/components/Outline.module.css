@@ -1,5 +1,124 @@
 /* Module-scoped wrapper only; the actual row/pill classes live in index.css
    as the global .gh-* selectors so they can be reused by other components
-   (sandbox + mini outlines inside choice tiles) without import gymnastics. */
+   (sandbox + mini outlines inside choice tiles) without import gymnastics.
+
+   The interactive-mode controls below are module-scoped because they're
+   strictly opt-in: they only appear when the parent passes the `interactive`
+   prop, and nothing outside of Outline.tsx needs to style them. */
 
 .host { display: block; }
+
+/* When interactive controls are present, give each branch row a reserved
+   trailing area so the grip/× live on the same baseline as the path label
+   regardless of how many pills sit on the items row beneath. */
+.interactive :global(.gh-row-folder) {
+  padding-right: 4px;
+}
+
+/* The trailing controls cluster — sits to the right of the path label and
+   pills. `margin-left: auto` pushes it to the row end no matter how wide
+   the path/pills group is. Visible but quiet at rest; the affordances are
+   meant to whisper, not shout. */
+.rowControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding-left: 6px;
+}
+
+/* Both control buttons share the 24×24 mobile-friendly tap target sizing
+   per the brief. Visually they're 12-14px icons inside a transparent square
+   so the touch area is generous without looking heavy. */
+.gripBtn,
+.deleteBtn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--color-text-quaternary);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+  touch-action: none;
+}
+
+.gripBtn:hover,
+.gripBtn:focus-visible {
+  color: var(--color-text-tertiary);
+  background: var(--color-background-secondary);
+  outline: none;
+}
+.gripBtn:active,
+.gripActive {
+  color: var(--color-text-secondary);
+  background: var(--color-background-secondary);
+  cursor: grabbing;
+}
+.gripIcon {
+  width: 12px;
+  height: 16px;
+}
+
+.deleteBtn:hover,
+.deleteBtn:focus-visible {
+  color: var(--color-text-danger);
+  background: var(--color-background-danger);
+  outline: none;
+}
+.closeIcon {
+  width: 12px;
+  height: 12px;
+}
+
+/* When the user is mid-drag and hovers another branch, briefly tint that
+   row so the swap target is unambiguous. Subtle — same palette as the
+   pill hover, not the danger/destructive tone of the delete button. */
+.dropTarget {
+  background: var(--color-background-info);
+  border-radius: 6px;
+}
+
+/* "+ branch" footer — mimics the metrics of a branch row but with quieter
+   styling. Mono font echoes the path labels so it reads as "create a new
+   path entry", not as a generic button. */
+.addBranch {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 4px 4px;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.95;
+  cursor: pointer;
+  border-radius: 4px;
+  min-height: 28px;
+  transition: color 120ms ease, background 120ms ease;
+}
+.addBranch:hover,
+.addBranch:focus-visible {
+  color: var(--color-text-info);
+  background: var(--color-background-secondary);
+  outline: none;
+}
+.addPlus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px dashed currentColor;
+  border-radius: 3px;
+  font-weight: 700;
+  line-height: 1;
+}

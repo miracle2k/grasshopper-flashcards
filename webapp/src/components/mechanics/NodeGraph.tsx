@@ -344,66 +344,74 @@ type BuildProps = {
 };
 
 /**
- * Drag-into-slots build mode. The panel renders the skeleton of the expected
- * output tree with one empty slot per branch (each branch holds a single
- * number for List Length). The tray under it has number pills 0..maxCount+2.
- * Drop a pill on the correct slot to lock it; wrong drops bounce back and
- * flash the slot red.
+ * Build mode — the user constructs the output tree from scratch using the
+ * SAME canonical Outline the rest of the app renders. Subtle "+ branch",
+ * delete and drag-handle controls live on the Outline itself; the number
+ * tray below provides the pills that fill each branch's count.
+ *
+ * Validation: when the user's constructed tree structurally equals the
+ * expected output, success fires.
  */
 function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
-  // Expected count per branch path.
-  const expectedCounts = useMemo<Record<string, number>>(() => {
-    const m: Record<string, number> = {};
-    for (const [p, items] of Object.entries(expected)) m[p] = Number(items[0]);
+  const expectedMaxCount = useMemo(() => {
+    let m = 0;
+    for (const items of Object.values(expected)) {
+      const n = Number(items[0]);
+      if (!Number.isNaN(n) && n > m) m = n;
+    }
     return m;
   }, [expected]);
-
-  const maxCount = useMemo(
-    () => Object.values(expectedCounts).reduce((m, n) => Math.max(m, n), 0),
-    [expectedCounts],
-  );
   const tray = useMemo(() => {
-    const top = Math.max(3, maxCount + 2);
+    const top = Math.max(3, expectedMaxCount + 2);
     const nums: number[] = [];
     for (let i = 0; i <= top; i++) nums.push(i);
     return nums;
-  }, [maxCount]);
+  }, [expectedMaxCount]);
 
-  const [filled, setFilled] = useState<Record<string, number | null>>(() => {
-    const init: Record<string, number | null> = {};
-    for (const p of Object.keys(expectedCounts)) init[p] = null;
-    return init;
-  });
+  // The user's evolving tree. Starts empty — no branches at all. Each branch
+  // holds either zero items (rendered as a dashed drop slot) or exactly one
+  // number pill once a count has been assigned.
+  const [built, setBuilt] = useState<Tree>({});
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const [wrongFlash, setWrongFlash] = useState<string | null>(null);
+  const [wrongPath, setWrongPath] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // Map path -> stable drop id.
-  const dropIds = useMemo(() => {
+  // Path -> stable drop id, used both for the dashed slot on an empty
+  // branch AND as the data-drop-id on the filled pill so the drag hook's
+  // hit-test resolves to the same path either way. The slot affordance
+  // only renders for empty branches (see `slotTargets` below); a filled
+  // branch's pill IS the drop target, and dropping replaces its count.
+  const dropTargets = useMemo<Record<string, string>>(() => {
     const m: Record<string, string> = {};
-    for (const p of Object.keys(expectedCounts)) {
+    for (const p of Object.keys(built)) {
       m[p] = 'ng-slot-' + p.replace(/[^\w]/g, '_');
     }
     return m;
-  }, [expectedCounts]);
+  }, [built]);
+  const slotTargets = useMemo<Record<string, string>>(() => {
+    const m: Record<string, string> = {};
+    for (const [p, items] of Object.entries(built)) {
+      if (items.length === 0) m[p] = dropTargets[p];
+    }
+    return m;
+  }, [built, dropTargets]);
   const idToPath = useMemo(() => {
     const m: Record<string, string> = {};
-    for (const [p, id] of Object.entries(dropIds)) m[id] = p;
+    for (const [p, id] of Object.entries(dropTargets)) m[id] = p;
     return m;
-  }, [dropIds]);
+  }, [dropTargets]);
 
   const checkComplete = useCallback(
-    (next: Record<string, number | null>) => {
-      const allCorrect = Object.entries(expectedCounts).every(([p, n]) => next[p] === n);
-      if (allCorrect) {
+    (next: Tree) => {
+      if (treeEqual(next, expected)) {
         setLocked(true);
-        setFb({ kind: 'ok', text: 'Correct — List Length emits each branch\'s count, in place.' });
+        setFb({ kind: 'ok', text: "Correct — List Length emits each branch's count, in place." });
         onCorrect();
       }
     },
-    [expectedCounts, onCorrect],
+    [expected, onCorrect],
   );
 
   const handleDrop = useCallback(
@@ -412,22 +420,23 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
       if (!hit.dropId) return;
       const path = idToPath[hit.dropId];
       if (!path) return;
-      const n = Number(item);
-      if (filled[path] != null) return; // slot already locked
-      if (n !== expectedCounts[path]) {
-        setFb({ kind: 'bad', text: 'Not that branch. Each slot wants the count of its own branch.' });
-        setWrongFlash(path);
-        window.setTimeout(() => setWrongFlash(null), 360);
-        return;
-      }
-      setFilled((prev) => {
-        const next = { ...prev, [path]: n };
+      setBuilt((prev) => {
+        const next: Tree = { ...prev, [path]: [item] };
         queueMicrotask(() => checkComplete(next));
+        // Clear lingering bad feedback once the user does something.
+        setFb(null);
         return next;
       });
-      setFb(null);
+      // If they fill a branch with a number that's globally not in the
+      // expected tree, give a gentle nudge — but don't lock anything; the
+      // user is still building and may reorder/re-drop.
+      const expectedNums = new Set(Object.values(expected).map((it) => it[0]));
+      if (!expectedNums.has(item)) {
+        setWrongPath(path);
+        window.setTimeout(() => setWrongPath(null), 360);
+      }
     },
-    [filled, expectedCounts, idToPath, checkComplete],
+    [idToPath, checkComplete, expected],
   );
 
   const drag = usePointerDrag({
@@ -443,23 +452,54 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
     });
   }, [hoverId]);
 
+  // Visual flash for the most recent rejected drop.
+  useEffect(() => {
+    if (!cardRef.current) return;
+    const all = cardRef.current.querySelectorAll<HTMLElement>('[data-drop-path]');
+    all.forEach((el) => {
+      el.classList.toggle(
+        s.dropWrong,
+        wrongPath !== null && el.getAttribute('data-drop-path') === wrongPath,
+      );
+    });
+  }, [wrongPath]);
+
+  const onTreeChange = useCallback((next: Tree) => {
+    setBuilt(next);
+    setFb(null);
+  }, []);
+
   const panelBody = locked ? (
     <div className={s.panelReveal} key="reveal">
       <Outline tree={expected} compact flush />
     </div>
   ) : (
-    <SkeletonOutline
-      expectedCounts={expectedCounts}
-      filled={filled}
-      dropIds={dropIds}
-      wrongPath={wrongFlash}
+    <Outline
+      tree={built}
+      compact
+      flush
+      style="inline"
+      pillClass={s.numPill + ' ' + s.slotFilled}
+      pillProps={(path) => ({
+        'data-drop-id': dropTargets[path],
+        'data-drop-path': path,
+      })}
+      dropTargets={slotTargets}
+      interactive={{
+        onTreeChange,
+        allowAddBranch: true,
+        allowDelete: true,
+        allowReorder: true,
+      }}
     />
   );
 
   return (
     <div ref={cardRef}>
       <Canvas input={input} graph={graph} panel={panelBody} />
-      <div className={s.sectionLabel}>Drag the right count into each branch</div>
+      <div className={s.sectionLabel}>
+        Shape the tree, then drop a count into each branch
+      </div>
       <div className={s.numTray}>
         {tray.map((n) => (
           <span
@@ -478,52 +518,6 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
       </div>
       {hint && <div className={ms.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
-    </div>
-  );
-}
-
-/**
- * Mini-outline that renders the panel's branch skeleton: one row per
- * expected branch, with either the filled-in number or an empty drop slot.
- * Walks the path tree manually because each row has bespoke contents.
- */
-function SkeletonOutline({
-  expectedCounts,
-  filled,
-  dropIds,
-  wrongPath,
-}: {
-  expectedCounts: Record<string, number>;
-  filled: Record<string, number | null>;
-  dropIds: Record<string, string>;
-  wrongPath: string | null;
-}) {
-  const paths = Object.keys(expectedCounts);
-  return (
-    <div className={'gh-outline compact flush ' + s.skeleton}>
-      {paths.map((p) => {
-        const value = filled[p];
-        const isWrong = wrongPath === p;
-        return (
-          <div key={p} className="gh-row gh-row-items" style={{ paddingLeft: 0 }}>
-            <span className="gh-path">
-              <span>{p}</span>
-            </span>
-            <span className="gh-pills">
-              {value == null ? (
-                <span
-                  className={s.slot + (isWrong ? ' ' + s.slotWrong : '')}
-                  data-drop-id={dropIds[p]}
-                >
-                  ?
-                </span>
-              ) : (
-                <span className={'gh-pill ' + s.numPill + ' ' + s.slotFilled}>{value}</span>
-              )}
-            </span>
-          </div>
-        );
-      })}
     </div>
   );
 }
