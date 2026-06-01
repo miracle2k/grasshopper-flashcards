@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import s from './Mechanics.module.css';
-import type { Choice, Tree } from '../../types';
+import type { Choice, RevealHint, Tree } from '../../types';
 import Outline from '../Outline';
 import { Feedback, type FeedbackState } from './Feedback';
+import { captureRects, runFlip, type RectMap } from '../../lib/flip';
+import { applyReveal, REVEAL_DURATION_MS } from '../../lib/reveal';
 
 type Props = {
   prompt?: string;
@@ -12,6 +14,11 @@ type Props = {
   choices: Choice[];
   cols?: number;
   hint?: string;
+  /** Optional reveal-on-resolve hint: when set and the user picks correctly,
+   *  the `tree` outline morphs into the post-operation outline via a brief
+   *  FLIP-flavour transition. Ignored when there is no `tree` (e.g. matching
+   *  lessons that render leftTree/rightTree only). */
+  reveal?: RevealHint;
   onCorrect: () => void;
 };
 
@@ -23,15 +30,26 @@ export default function MultipleChoice({
   choices,
   cols = 2,
   hint,
+  reveal,
   onCorrect,
 }: Props) {
   const [fb, setFb] = useState<FeedbackState>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [locked, setLocked] = useState(false);
+  const [morphedTree, setMorphedTree] = useState<Tree | null>(null);
+  const treeBoxRef = useRef<HTMLDivElement>(null);
+  const pendingRectsRef = useRef<RectMap | null>(null);
 
   const handle = (c: Choice, i: number) => {
     if (locked || picked.has(i)) return;
     if (c.ok) {
+      if (reveal && tree && treeBoxRef.current) {
+        const morphed = applyReveal(reveal.transform, tree);
+        if (morphed) {
+          pendingRectsRef.current = captureRects(treeBoxRef.current);
+          setMorphedTree(morphed);
+        }
+      }
       setLocked(true);
       setPicked(new Set(choices.map((_, idx) => idx)));
       setFb({ kind: 'ok', text: c.fb });
@@ -42,13 +60,30 @@ export default function MultipleChoice({
     }
   };
 
+  useLayoutEffect(() => {
+    if (!morphedTree) return;
+    const rects = pendingRectsRef.current;
+    pendingRectsRef.current = null;
+    if (!rects || !treeBoxRef.current) return;
+    runFlip(treeBoxRef.current, rects, {
+      moveMs: REVEAL_DURATION_MS,
+      fadeMs: REVEAL_DURATION_MS,
+    });
+  }, [morphedTree]);
+
   const colsClass =
     cols === 1 ? s.cols1 : cols === 3 ? s.cols3 : cols === 4 ? s.cols4 : s.cols2;
+
+  const shownTree = morphedTree || tree;
 
   return (
     <>
       {prompt && <div className={s.prompt} dangerouslySetInnerHTML={{ __html: prompt }} />}
-      {tree && Object.keys(tree).length > 0 && <Outline tree={tree} compact />}
+      {shownTree && Object.keys(shownTree).length > 0 && (
+        <div ref={treeBoxRef}>
+          <Outline tree={shownTree} compact />
+        </div>
+      )}
       {leftTree && rightTree && (
         <div className={s.baGrid}>
           <div>

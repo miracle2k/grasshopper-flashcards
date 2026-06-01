@@ -78,6 +78,7 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           choices={L.choices || []}
           cols={L.cols}
           hint={L.hint}
+          reveal={L.reveal}
           onCorrect={onCorrect}
         />
       );
@@ -88,6 +89,7 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           input={L.input || {}}
           options={L.options || []}
           hint={L.hint}
+          reveal={L.reveal}
           onCorrect={onCorrect}
         />
       );

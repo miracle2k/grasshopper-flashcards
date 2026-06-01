@@ -76,6 +76,21 @@ export type PlaceBranch = {
 export type PlaceBuildGoal = 'graft' | 'reverse' | 'flatten';
 
 /**
+ * Optional reveal animation hint. When set, the mechanic component
+ * may animate the input transforming into the expected output on a
+ * correct answer. The shape mirrors the same conceptual pattern as
+ * ideas.html's `reveal: { transform: opName }` field.
+ *  - transform: name of a NodeOpName (graft, flatten, reverse, …)
+ *    whose application explains the answer.
+ *  - badge: an optional annotation hint ('item-count' adds a per-row
+ *    count badge after the reveal; unused for now but reserved).
+ */
+export type RevealHint = {
+  transform?: NodeOpName | string;
+  badge?: 'item-count' | 'branch-count';
+};
+
+/**
  * A lesson generator returns the volatile parts of a lesson — the input,
  * the choices, etc. The same generator is reused across variants of the
  * same lesson so the random input stays stable when the user switches
@@ -95,6 +110,9 @@ export type GeneratedPayload = Partial<{
   // Distractors are computed by the mechanic, not the generator, but a
   // lesson is free to override via this field if it wants bespoke options.
   treeOptions: TreeOption[];
+  // Generators can return a reveal hint too — useful when the transform
+  // applied varies with generator config (e.g. variant-driven).
+  reveal: RevealHint;
 }>;
 
 export type Lesson = {
@@ -136,6 +154,12 @@ export type Lesson = {
   mode?: NodeGraphMode;
   /** Candidate output trees for node-graph 'pick' mode (optional override). */
   treeOptions?: TreeOption[];
+
+  /** Optional reveal-on-resolve hint. PredictOutput / MultipleChoice
+   *  consume this to animate the input morphing into the expected output
+   *  on a correct answer. NodeGraph has its own panel reveal and ignores
+   *  this field. */
+  reveal?: RevealHint;
 
   // dynamic
   generate?: () => GeneratedPayload;

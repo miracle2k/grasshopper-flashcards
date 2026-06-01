@@ -20,6 +20,7 @@ export const LESSONS: Lesson[] = [
     topic: 'one-drawer',
     title: 'Reverse a list',
     mechanic: 'predict-output',
+    reveal: { transform: 'reverse' },
     input: { '{0}': ['a', 'b', 'c', 'd'] },
     options: [
       { tree: { '{0}': ['d', 'c', 'b', 'a'] }, ok: true, fb: 'Yes — items flipped end-to-end, same branch.' },
@@ -65,6 +66,7 @@ export const LESSONS: Lesson[] = [
     topic: 'graft',
     mechanic: 'predict-output',
     title: 'What graft does',
+    reveal: { transform: 'graft' },
     prompt: 'Graft runs on this list. Pick the output.',
     input: { '{0}': ['a', 'b', 'c'] },
     options: [
@@ -180,6 +182,7 @@ export const LESSONS: Lesson[] = [
     topic: 'flatten',
     title: 'Flatten across branches',
     mechanic: 'predict-output',
+    reveal: { transform: 'flatten' },
     input: { '{0;0}': ['a', 'b'], '{0;1}': ['c'], '{1;0}': ['d'] },
     options: [
       { tree: { '{0}': ['a', 'b', 'c', 'd'] }, ok: true, fb: 'Right. All items, in order, on one branch.' },
@@ -227,6 +230,7 @@ export const LESSONS: Lesson[] = [
     topic: 'flatten',
     mechanic: 'multiple-choice',
     title: 'How many items survive flatten?',
+    reveal: { transform: 'flatten' },
     prompt: 'Flatten this tree. How many items does the output branch hold?',
     tree: { '{0;0}': ['a', 'b'], '{0;1}': ['c', 'd', 'e'], '{1;0}': ['f'] },
     choices: [
@@ -365,6 +369,7 @@ export const LESSONS: Lesson[] = [
     topic: 'paths',
     mechanic: 'predict-output',
     title: 'Trim by one',
+    reveal: { transform: 'trim' },
     prompt: 'Trim (1) runs — it removes the last digit from each path. Pick the output.',
     input: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
     options: [
@@ -536,6 +541,7 @@ export const LESSONS: Lesson[] = [
     topic: 'one-drawer',
     mechanic: 'predict-output',
     title: 'Cull alternates (dynamic)',
+    reveal: { transform: 'cullEven' },
     prompt: 'Cull with pattern true,false runs on this list. Pick the output.',
     hint: 'true keeps, false drops — pattern repeats. Indices 0, 2, 4… are kept.',
     generate: () => {
@@ -661,6 +667,7 @@ export const LESSONS: Lesson[] = [
     topic: 'graft',
     mechanic: 'predict-output',
     title: 'Graft — three ways',
+    reveal: { transform: 'graft' },
     generate: () => {
       const alphabet = 'pqrstuvw'.split('');
       const len = 3 + Math.floor(Math.random() * 3);
