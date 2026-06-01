@@ -22,7 +22,39 @@ export type NodeOpName =
   | 'sort'
   | 'shift'
   | 'cullEven'
-  | 'flipMatrix';
+  | 'flipMatrix'
+  | 'listLength';
+
+/**
+ * node-graph mechanic identifiers for the operator node. These map to keys
+ * in NODES (lib/nodes.ts). Using a string-kebab-case form in lesson configs
+ * keeps the data shape JSON-friendly; the mechanic component resolves them
+ * via a small lookup table.
+ */
+export type NodeGraphOp = 'list-length' | 'flatten' | 'graft' | 'simplify' | 'reverse' | 'sort';
+
+export type NodeGraphMode = 'pick' | 'build';
+
+/**
+ * Pin-level modifiers, matching the way real Grasshopper exposes Flatten /
+ * Graft: not as separate nodes wired in series but as toggles you set on a
+ * specific input or output pin of an existing node. The modifier transforms
+ * the data as it crosses that pin.
+ */
+export type PinModifier = 'flatten' | 'graft' | null;
+
+/**
+ * Per-node graph configuration. For now every lesson's graph is a single
+ * operator node (Source → Op → Panel), but the shape leaves room for
+ * multi-node chains (e.g. Loft) later.
+ */
+export type NodeGraphConfig = {
+  op: NodeGraphOp;
+  /** Transform applied to the data flowing INTO the op node's input pin. */
+  inputMod?: PinModifier;
+  /** Transform applied to the data flowing OUT of the op node's output pin. */
+  outputMod?: PinModifier;
+};
 
 export type Choice = {
   label: string;
@@ -59,6 +91,10 @@ export type GeneratedPayload = Partial<{
   branches: PlaceBranch[];
   correctIndices: Record<string, number[]>;
   goal: PlaceBuildGoal;
+  // node-graph: per-card generated candidate output trees (pick mode).
+  // Distractors are computed by the mechanic, not the generator, but a
+  // lesson is free to override via this field if it wants bespoke options.
+  treeOptions: TreeOption[];
 }>;
 
 export type Lesson = {
@@ -93,6 +129,13 @@ export type Lesson = {
 
   // tap-items
   correctIndices?: Record<string, number[]>;
+
+  // node-graph
+  /** Single-op graph config (Source → Op → Panel) with optional pin modifiers. */
+  graph?: NodeGraphConfig;
+  mode?: NodeGraphMode;
+  /** Candidate output trees for node-graph 'pick' mode (optional override). */
+  treeOptions?: TreeOption[];
 
   // dynamic
   generate?: () => GeneratedPayload;

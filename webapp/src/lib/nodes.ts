@@ -89,6 +89,23 @@ export const NODES = {
     return out;
   },
 
+  /**
+   * Per-branch List Length. Each branch in the input becomes a single-item
+   * branch in the output whose item is the count of items that branch held.
+   * Paths are preserved; items stringified so the output stays a Tree.
+   *
+   * This is the *correct* Grasshopper semantic — List Length applies per
+   * branch, not to the whole tree. Pair with Flatten upstream to collapse
+   * everything first if you want a single total.
+   */
+  listLength(tree: Tree): Tree {
+    const out: Tree = {};
+    for (const [path, items] of Object.entries(tree)) {
+      out[path] = [String(items.length)];
+    }
+    return out;
+  },
+
   /** Transpose at the leaf level. */
   flipMatrix(tree: Tree): Tree {
     const branches = Object.values(tree);

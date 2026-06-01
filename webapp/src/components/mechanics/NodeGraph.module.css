@@ -174,10 +174,11 @@
   border: 1px solid color-mix(in srgb, var(--color-text-warning) 30%, transparent);
 }
 
-/* Panel — small LCD-ish frame. Smaller than the source node because it
-   only ever holds a single integer (or `?`). */
+/* Panel — small LCD-ish frame. Holds either a `?` placeholder, the
+   skeleton with drop slots (build mode), or the revealed output outline
+   (success state). */
 .panelBody {
-  padding: 12px 16px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -199,19 +200,139 @@
   color: var(--color-text-quaternary);
   line-height: 1;
 }
-.panelAnswer {
-  font-family: var(--font-mono);
-  font-size: 30px;
-  font-weight: 700;
-  color: var(--color-text-success);
-  line-height: 1;
-  animation: panelPop 360ms cubic-bezier(.2, .8, .2, 1.05);
+.panelReveal {
+  animation: panelFade 380ms cubic-bezier(.2, .8, .2, 1.02);
+  width: 100%;
 }
 
-@keyframes panelPop {
-  0%   { transform: scale(0.6); opacity: 0; }
-  60%  { transform: scale(1.12); opacity: 1; }
-  100% { transform: scale(1); }
+@keyframes panelFade {
+  0%   { transform: scale(0.92); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Pin-modifier badge — a tiny letter pill rendered just outside the op
+   pill, on whichever side the modified pin lives. The badge sits beside
+   the pin dot (not on top of it), so removing the badge wouldn't shift
+   the wire's endpoint. Reads as "this pin transforms the data" via the
+   warning colour, echoing real Grasshopper's coloured pin glyphs. */
+.pinMod {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--color-text-warning);
+  color: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: 0 1px 0 rgba(20, 18, 12, 0.18);
+}
+/* Position the badge above-and-outside the pin dot so it reads as
+   "this pin" without overlapping the pin geometry or shifting the op
+   pill's centring. `top: -8px` lifts it above the pill's top edge; the
+   horizontal offset sits it just past the pin dot on the wire side. */
+.pinModIn {
+  top: -8px;
+  left: -10px;
+  transform: none;
+}
+.pinModOut {
+  top: -8px;
+  right: -10px;
+  transform: none;
+}
+
+/* Build mode — drop slots inside the panel and the number tray below. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-size: 12px;
+}
+.slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px dashed var(--color-border-primary);
+  background: var(--color-surface);
+  color: var(--color-text-quaternary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  touch-action: none;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.slot:global(.over) {
+  /* `.over` is toggled by the drag hook as an unhashed global class */
+  background: var(--color-background-info);
+  border-color: var(--color-text-info);
+  color: var(--color-text-info);
+}
+.slotWrong {
+  animation: slotShake 320ms;
+  border-color: var(--color-text-danger);
+  background: var(--color-background-danger);
+  color: var(--color-text-danger);
+}
+.slotFilled {
+  background: var(--color-background-success);
+  color: var(--color-text-success);
+  border: 1px solid transparent;
+}
+@keyframes slotShake {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-3px); }
+  75%      { transform: translateX(3px); }
+}
+
+.numTray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.numPill {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  min-width: 30px;
+  text-align: center;
+  user-select: none;
+  touch-action: none;
+}
+
+/* Pick mode — outline-choice grid: single column on mobile, two columns
+   on slightly wider viewports. Reuses .outlineChoice from Mechanics. */
+.optionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+@media (max-width: 380px) {
+  .optionGrid { grid-template-columns: 1fr; }
+}
+
+.sectionLabel {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 10px 0 4px;
 }
 
 /* At wider viewports we still keep vertical — the card content is capped at

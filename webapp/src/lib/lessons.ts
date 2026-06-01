@@ -398,48 +398,30 @@ export const LESSONS: Lesson[] = [
   // ---------- COUNT VARIATIONS ----------
   {
     id: 'L26',
-    tier: 1,
+    tier: 2,
     topic: 'lists',
     mechanic: 'node-graph',
     title: 'List Length',
     prompt:
-      'A <strong>List Length</strong> node counts how many items pass through it. What number lights up on the panel?',
-    tree: { '{0}': ['a', 'b'], '{1}': ['c', 'd', 'e'], '{2}': ['f'] },
-    choices: [
-      { label: '3', ok: false, fb: '3 is the branch count, not the item count.' },
-      { label: '5', ok: false, fb: 'Recount — there are pills you may have missed.' },
-      { label: '6', ok: true, fb: 'Right. 2 + 3 + 1 = 6 items flow through List Length.' },
-      { label: '9', ok: false, fb: 'Closer to a sum-of-squares — not what List Length does.' },
-    ],
-    cols: 4,
+      'A <strong>List Length</strong> node counts items <em>per branch</em>. What tree does it emit?',
+    // Default graph + mode — variants override.
+    graph: { op: 'list-length' },
+    mode: 'pick',
     generate: () => {
-      const tree = inputGens.multiBranchTree(null, 1, 3);
-      const branches = Object.values(tree);
-      const total = branches.reduce((s, b) => s + b.length, 0);
-      const branchCount = branches.length;
-      const sumExpr = branches.map((b) => b.length).join(' + ');
-      const cands = [
-        { n: branchCount, fb: `${branchCount} is the branch count, not the item count.` },
-        { n: total - 1, fb: 'Off by one — recount each branch.' },
-        { n: total + 1, fb: 'Off by one — recount each branch.' },
-        { n: total + 2, fb: 'Too many — recount carefully.' },
-        { n: Math.max(1, total - 2), fb: 'Too few — recount each branch.' },
+      const builders = [
+        () => inputGens.flatList(3, 6),
+        () => inputGens.multiBranchTree(null, 1, 3),
+        () => inputGens.nestedMulti(),
+        () => inputGens.graftedList(3, 4),
       ];
-      const seen = new Set([total]);
-      const distractors: typeof cands = [];
-      for (const c of cands) {
-        if (c.n > 0 && !seen.has(c.n)) {
-          seen.add(c.n);
-          distractors.push(c);
-        }
-        if (distractors.length === 3) break;
-      }
-      const choices = shuffle([
-        { label: String(total), ok: true, fb: `Right. ${sumExpr} = ${total} items flow through List Length.` },
-        ...distractors.map((d) => ({ label: String(d.n), ok: false, fb: d.fb })),
-      ]);
-      return { tree, input: tree, choices };
+      const input = builders[Math.floor(Math.random() * builders.length)]();
+      return { input };
     },
+    variants: [
+      { label: 'List Length',            graph: { op: 'list-length' },                      mode: 'pick'  },
+      { label: 'List Length · build',    graph: { op: 'list-length' },                      mode: 'build' },
+      { label: 'Flattened input · pick', graph: { op: 'list-length', inputMod: 'flatten' }, mode: 'pick'  },
+    ],
   },
   {
     id: 'L27',
