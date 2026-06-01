@@ -25,7 +25,6 @@ const OPS: Op[] = [
 
 export default function SandboxScreen() {
   const [tree, setTree] = useState<Tree>(() => JSON.parse(JSON.stringify(START)));
-  const [history, setHistory] = useState<string[]>([]);
   const treeBoxRef = useRef<HTMLDivElement>(null);
   // captured-before-render rect map; consumed by the layout effect below
   const pendingRectsRef = useRef<RectMap | null>(null);
@@ -44,14 +43,12 @@ export default function SandboxScreen() {
     if (!treeBoxRef.current) return;
     pendingRectsRef.current = captureRects(treeBoxRef.current);
     setTree((t) => op.apply(t));
-    setHistory((h) => [...h, op.label.toLowerCase()]);
   };
 
   const reset = () => {
     if (!treeBoxRef.current) return;
     pendingRectsRef.current = captureRects(treeBoxRef.current);
     setTree(JSON.parse(JSON.stringify(START)));
-    setHistory([]);
   };
 
   return (
@@ -65,21 +62,9 @@ export default function SandboxScreen() {
             {op.label}
           </button>
         ))}
-        <span className={s.sep} />
         <button className={s.btn + ' ' + s.btnPrimary} onClick={reset}>
           Reset
         </button>
-      </div>
-      <div className={s.history}>
-        {history.length === 0 ? (
-          <div className={s.empty}>no operations yet — tap a node above</div>
-        ) : (
-          history.map((h, i) => (
-            <div key={i} className={s.step}>
-              {i + 1}. {h}
-            </div>
-          ))
-        )}
       </div>
     </div>
   );

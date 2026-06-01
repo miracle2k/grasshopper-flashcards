@@ -17,6 +17,10 @@
   /* leave room for the fixed tab bar + the iOS home-indicator safe area. */
   padding-bottom: calc(64px + var(--safe-bottom) + 12px);
   -webkit-overflow-scrolling: touch;
+  /* Reserve scrollbar space so its appearance/disappearance doesn't cause
+     horizontal reflow during FLIP animations (graft → flatten was visibly
+     jumping when the page-level scrollbar appeared/vanished mid-animation). */
+  scrollbar-gutter: stable;
 }
 
 /* iOS large-title pattern.

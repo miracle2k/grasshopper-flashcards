@@ -33,7 +33,7 @@ export function runFlip(container: HTMLElement, oldRects: RectMap) {
         // eslint-disable-next-line @typescript-eslint/no-unused-expressions
         p.getBoundingClientRect(); // force layout
         requestAnimationFrame(() => {
-          p.style.transition = 'transform 380ms cubic-bezier(.2,.7,.2,1)';
+          p.style.transition = 'transform 760ms cubic-bezier(.2,.7,.2,1)';
           p.style.transform = '';
         });
       }
@@ -46,7 +46,7 @@ export function runFlip(container: HTMLElement, oldRects: RectMap) {
       // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       p.getBoundingClientRect();
       requestAnimationFrame(() => {
-        p.style.transition = 'opacity 240ms ease, transform 240ms cubic-bezier(.2,.7,.2,1)';
+        p.style.transition = 'opacity 480ms ease, transform 480ms cubic-bezier(.2,.7,.2,1)';
         p.style.opacity = '1';
         p.style.transform = '';
       });
