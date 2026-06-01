@@ -295,7 +295,7 @@ function promoteAtPath(tree: Tree, path: string): Tree | null {
 /** Visual constants for the gesture system. */
 const INDENT_STEP = 20; // px per nesting level
 const SWIPE_REVEAL = 80; // px width of revealed delete action
-const SWIPE_COMMIT = 40; // px past which we snap to fully-revealed
+const SWIPE_COMMIT = 28; // px past which we snap to fully-revealed
 const DRAG_THRESHOLD = 4; // px before we consider a gesture started
 
 const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
@@ -388,13 +388,22 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
     drag.moved = true;
     drag.dx = dx;
     drag.dy = dy;
-    // Hit-test for hover row (used for vertical swap target).
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const row =
-      el && (el as HTMLElement).closest('[data-reorder-path]')
-        ? ((el as HTMLElement).closest('[data-reorder-path]') as HTMLElement)
-        : null;
-    drag.hoverPath = row?.getAttribute('data-reorder-path') || null;
+    // Hit-test for hover row (used for vertical swap target). We use
+    // elementsFromPoint (plural) and SKIP the dragged row, because the
+    // dragged row's own transform places its visual self under the
+    // pointer — single elementFromPoint would always return it and the
+    // swap target would never resolve to anything else.
+    const stack = document.elementsFromPoint(e.clientX, e.clientY);
+    let hoverPath: string | null = null;
+    for (const el of stack) {
+      const row = (el as HTMLElement).closest('[data-reorder-path]') as HTMLElement | null;
+      if (!row) continue;
+      const path = row.getAttribute('data-reorder-path');
+      if (!path || path === drag.path) continue;
+      hoverPath = path;
+      break;
+    }
+    drag.hoverPath = hoverPath;
     const indentDelta = Math.trunc(dx / INDENT_STEP);
     setPathDrag({
       path: drag.path,
@@ -700,6 +709,7 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
             className={
               'gh-row gh-row-folder' +
               (interactive ? ' ' + s.row : '') +
+              (isPathDragging ? ' ' + s.rowDragging : '') +
               (isPathHover ? ' ' + s.dropTarget : '')
             }
             data-path={path}

@@ -64,6 +64,15 @@
   background: var(--color-surface);
 }
 
+/* While a row is being path-dragged, hide its delete action entirely.
+   The action is rendered absolutely inside the row, so a row-level
+   transform drags the action with it; without this rule it would
+   look like the delete button is "attached" to the dragged row. The
+   delete reveal is *only* the swipe gesture's responsibility. */
+.rowDragging .deleteAction {
+  display: none;
+}
+
 /* When the user is mid-drag and hovers another branch (vertical swap
    target) we tint that row briefly. Subtle — same palette as the existing
    drop slot hover, not the danger tone of the delete action. */
