@@ -46,12 +46,12 @@ export default function App() {
       <div className={s.statusSafe} />
       <div ref={scrollRef} className={s.scroll}>
         <header className={s.header + (scrolled ? ' ' + s.scrolled : '')}>
-          <div className={s.compactRow + (scrolled ? ' ' + s.show : '')}>
-            {TAB_TITLES[tab]}
-          </div>
           <h1 className={s.largeTitle + (scrolled ? ' ' + s.hide : '')}>
             {TAB_TITLES[tab]}
           </h1>
+          <div className={s.compactRow + (scrolled ? ' ' + s.show : '')}>
+            {TAB_TITLES[tab]}
+          </div>
         </header>
         <main key={tab} className={s.tabContent}>
           {tab === 'quiz' ? <QuizScreen /> : <SandboxScreen />}

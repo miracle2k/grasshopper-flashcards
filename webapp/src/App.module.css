@@ -19,10 +19,10 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* iOS-style large title that collapses to a compact one on scroll.
-   We don't implement true scroll-shrinking (CSS-only) — instead we use
-   `position: sticky` so the title slides up under a translucent bar that
-   takes over on scroll. Same effect, simpler implementation. */
+/* iOS-style header: shows a large title at the top of the page; on scroll
+   it collapses to a compact 44-pt nav bar with a hairline border. We use a
+   single sticky bar whose height transitions, swapping the visible title
+   content via CSS without negative-margin layout tricks. */
 .header {
   position: sticky;
   top: 0;
@@ -33,37 +33,50 @@
   padding: 0 16px;
   border-bottom: 1px solid transparent;
   transition: border-color 200ms ease;
+  display: grid;
+  /* Stack large + compact in the same grid cell so only one is visible at a
+     time; the bar's height is governed by whichever is currently shown. */
 }
 .header.scrolled {
   border-bottom-color: var(--color-border-tertiary);
 }
+
+.largeTitle {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  color: var(--color-text-primary);
+  margin: 0;
+  padding: 6px 0 10px;
+  line-height: 1.1;
+  transition: opacity 160ms ease, transform 160ms ease, height 200ms ease, padding 200ms ease;
+  overflow: hidden;
+}
+.largeTitle.hide {
+  opacity: 0;
+  transform: translateY(-4px);
+  padding: 0;
+  height: 0;
+  pointer-events: none;
+}
+
 .compactRow {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  height: 0;
+  overflow: hidden;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.005em;
   color: var(--color-text-primary);
   opacity: 0;
-  transition: opacity 200ms ease;
+  transition: opacity 160ms ease, height 200ms ease;
   pointer-events: none;
-  margin-top: calc(-44px); /* overlay on large title */
 }
-.compactRow.show { opacity: 1; }
-
-.largeTitle {
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--color-text-primary);
-  padding: 8px 0 12px;
-  transition: opacity 200ms ease, transform 200ms ease;
-}
-.largeTitle.hide {
-  opacity: 0;
-  transform: translateY(-4px);
+.compactRow.show {
+  height: 44px;
+  opacity: 1;
 }
 
 .tabContent {

@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { Fragment, forwardRef } from 'react';
 import type { Tree } from '../types';
 import { expandRows } from '../lib/tree';
 
@@ -119,10 +119,10 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
           ) : null;
 
         return (
-          <span key={path}>
+          <Fragment key={path}>
             {folderRow}
             {itemsRow}
-          </span>
+          </Fragment>
         );
       })}
     </div>
