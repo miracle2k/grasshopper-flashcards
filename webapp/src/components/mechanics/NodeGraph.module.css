@@ -151,27 +151,13 @@
   color: var(--color-text-warning);
   border: 1px solid color-mix(in srgb, var(--color-text-warning) 35%, transparent);
   border-radius: 8px;
-  padding: 6px 12px 6px 6px;
+  padding: 6px 12px;
   font-size: 13px;
   font-weight: 600;
   box-shadow: 0 1px 0 rgba(20, 18, 12, 0.05);
 }
 .opLabel {
   letter-spacing: 0.01em;
-}
-.opSub {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: var(--color-surface);
-  color: var(--color-text-warning);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  border: 1px solid color-mix(in srgb, var(--color-text-warning) 30%, transparent);
 }
 
 /* Panel — small LCD-ish frame. Holds either a `?` placeholder, the
@@ -210,46 +196,24 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
-/* Pin-modifier badge — a tiny letter pill rendered just outside the op
-   pill, on whichever side the modified pin lives. The badge sits beside
-   the pin dot (not on top of it), so removing the badge wouldn't shift
-   the wire's endpoint. Reads as "this pin transforms the data" via the
-   warning colour, echoing real Grasshopper's coloured pin glyphs. */
+/* Pin-modifier badge — a Grasshopper-style icon (down-arrow for flatten,
+   up-arrow for graft) rendered INSIDE the op pill at the end matching the
+   pin being modified. Visually echoes the small framed icon GH shows in
+   its component palette. The badge sits in the pill's flex flow rather
+   than as an absolute overlay, so it cleanly replaces the old plain-letter
+   abbreviation slot without disturbing the pin geometry. */
 .pinMod {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: var(--color-text-warning);
-  color: var(--color-surface);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0;
-  line-height: 1;
-  pointer-events: none;
-  z-index: 1;
-  box-shadow: 0 1px 0 rgba(20, 18, 12, 0.18);
-}
-/* Position the badge above-and-outside the pin dot so it reads as
-   "this pin" without overlapping the pin geometry or shifting the op
-   pill's centring. `top: -8px` lifts it above the pill's top edge; the
-   horizontal offset sits it just past the pin dot on the wire side. */
-.pinModIn {
-  top: -8px;
-  left: -10px;
-  transform: none;
-}
-.pinModOut {
-  top: -8px;
-  right: -10px;
-  transform: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-warning);
+  border: 1px solid color-mix(in srgb, var(--color-text-warning) 35%, transparent);
+  box-shadow: 0 1px 0 rgba(20, 18, 12, 0.04);
+  flex: 0 0 22px;
 }
 
 /* Build mode — the panel now renders a real interactive Outline. We only

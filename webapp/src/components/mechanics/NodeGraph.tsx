@@ -33,6 +33,25 @@ function applyPinMod(tree: Tree, mod: PinModifier): Tree {
   return NODES.graft(tree);
 }
 
+/* GH-style pin-modifier glyphs. Real Grasshopper draws a down-arrow on a
+   flattened pin and an up-arrow on a grafted one (see the component panel
+   in GH: Flatten = ↓, Graft = ↑). We render the same arrows as small SVGs
+   so they sit inside the op pill cleanly. */
+const FLATTEN_GLYPH = (
+  <svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor"
+       strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 2 L7 11" />
+    <path d="M3.5 7.5 L7 11 L10.5 7.5" />
+  </svg>
+);
+const GRAFT_GLYPH = (
+  <svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor"
+       strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 12 L7 3" />
+    <path d="M3.5 6.5 L7 3 L10.5 6.5" />
+  </svg>
+);
+
 /** Apply graph: inputMod → op → outputMod, dispatching the op via the registry. */
 function computeOutput(input: Tree, graph: NodeGraphConfig): Tree {
   const preInput = applyPinMod(input, graph.inputMod ?? null);
@@ -172,15 +191,18 @@ function Canvas({ input, graph, panel }: CanvasProps) {
         </div>
       </div>
 
-      {/* Operator node — input pin (optionally modified), label, output pin */}
+      {/* Operator node. The op pill carries the full name plus, when a
+          pin modifier is set, a small Grasshopper-style icon inside the
+          pill at the appropriate end (left side for inputMod, right for
+          outputMod). The plain 1-letter abbreviation (the old "L" badge)
+          is gone — it added noise without adding signal. */}
       <div className={s.opWrap}>
         <span className={s.pin + ' ' + s.pinIn} ref={opInRef} aria-hidden="true" />
-        {graph.inputMod && <PinModBadge mod={graph.inputMod} side="in" />}
         <div className={s.op}>
+          {graph.inputMod && <PinModBadge mod={graph.inputMod} side="in" />}
           <span className={s.opLabel}>{label.full}</span>
-          <span className={s.opSub}>{label.abbr}</span>
+          {graph.outputMod && <PinModBadge mod={graph.outputMod} side="out" />}
         </div>
-        {graph.outputMod && <PinModBadge mod={graph.outputMod} side="out" />}
         <span className={s.pin + ' ' + s.pinOut} ref={opOutRef} aria-hidden="true" />
       </div>
 
@@ -201,26 +223,27 @@ function Canvas({ input, graph, panel }: CanvasProps) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Small flag rendered just outside the op node, next to the pin it modifies.
- * Real Grasshopper uses a tiny coloured triangle drawn on the pin itself;
- * we render a one-letter pill ("F" flatten, "G" graft) tinted with the
- * warning colour so it reads "this pin transforms the data".
+ * Pin-modifier badge — a small Grasshopper-style icon glyph rendered
+ * INSIDE the op pill, at the end matching the modified pin (left side
+ * for inputMod, right side for outputMod). Mirrors real GH's component
+ * panel icons: down-arrow for Flatten, up-arrow for Graft.
  *
- * Critically: the badge is layout-positioned outside the op pill, NOT on
- * top of the pin dot, so the wire still terminates at the geometric pin
- * centre. Removing the badge wouldn't shift the pin location.
+ * The badge replaces the old plain-letter "abbr" slot (the "L" we used
+ * to render); a node with no pin modifiers just shows its full name.
  */
 function PinModBadge({ mod, side }: { mod: PinModifier; side: 'in' | 'out' }) {
   if (!mod) return null;
-  const letter = mod === 'flatten' ? 'F' : 'G';
-  const title = mod === 'flatten' ? 'flatten on input' : 'graft on input';
+  const title =
+    mod === 'flatten'
+      ? `flatten on ${side === 'in' ? 'input' : 'output'} pin`
+      : `graft on ${side === 'in' ? 'input' : 'output'} pin`;
   return (
     <span
-      className={s.pinMod + ' ' + (side === 'in' ? s.pinModIn : s.pinModOut)}
+      className={s.pinMod}
       aria-label={title}
       title={title}
     >
-      {letter}
+      {mod === 'flatten' ? FLATTEN_GLYPH : GRAFT_GLYPH}
     </span>
   );
 }
