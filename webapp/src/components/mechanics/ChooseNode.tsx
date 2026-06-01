@@ -45,7 +45,10 @@ export default function ChooseNode({
     const ok = name === answer;
     if (ok) {
       setLocked(true);
-      setPicked(new Set(opts));
+      // Mark only THIS pick. Other unselected wrong options stay neutral —
+      // painting every wrong button red at success made the correct moment
+      // ambiguous (it looked like "you picked wrong on everything").
+      setPicked((p) => new Set(p).add(name));
       setFb({ kind: 'ok', text: feedback[name] || '' });
       onCorrect();
     } else {

@@ -51,7 +51,9 @@ export default function MultipleChoice({
         }
       }
       setLocked(true);
-      setPicked(new Set(choices.map((_, idx) => idx)));
+      // Mark only THIS pick. Other unselected wrong choices stay neutral —
+      // painting them all red at success made the correct moment ambiguous.
+      setPicked((p) => new Set(p).add(i));
       setFb({ kind: 'ok', text: c.fb });
       onCorrect();
     } else {

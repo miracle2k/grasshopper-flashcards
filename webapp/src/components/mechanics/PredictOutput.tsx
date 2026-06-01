@@ -43,7 +43,11 @@ export default function PredictOutput({ prompt, input, options, hint, reveal, on
         }
       }
       setLocked(true);
-      setPicked(new Set(options.map((_, idx) => idx)));
+      // Mark only THIS pick (the correct one). Previously-clicked-wrong
+      // options keep their red state; unselected wrong options stay
+      // neutral. Painting every wrong button red at success made the
+      // correct pick read as ambiguous.
+      setPicked((p) => new Set(p).add(i));
       setFb({ kind: 'ok', text: opt.fb });
       onCorrect();
     } else {
