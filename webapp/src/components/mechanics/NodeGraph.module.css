@@ -5,20 +5,26 @@
    op sits centred — so the wires form a gentle diagonal noodle rather than a
    straight vertical run. The SVG wire layer sits behind the nodes via an
    absolute overlay. */
+/* The stage bleeds horizontally to the card's inner border, gaining ~36 px
+   of canvas width for the graph. The card supplies the rounded corners and
+   the side bounds via its own border + overflow: hidden, so the stage drops
+   its own L/R borders and radius and just relies on top/bottom hairlines. */
 .stage {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 18px;
-  padding: 14px 10px 16px;
+  padding: 14px 14px 16px;
+  /* negative margin matches LessonCard's horizontal padding (18px). */
+  margin-left: -18px;
+  margin-right: -18px;
   background:
     radial-gradient(circle at 12px 12px, var(--color-border-tertiary) 1px, transparent 1.4px)
       0 0 / 22px 22px,
     var(--color-background-secondary);
-  border-radius: var(--border-radius-md);
-  border: 1px solid var(--color-border-tertiary);
-  overflow: hidden;
+  border-top: 1px solid var(--color-border-tertiary);
+  border-bottom: 1px solid var(--color-border-tertiary);
 }
 
 .wires {

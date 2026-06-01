@@ -21,6 +21,9 @@
     border: 1px solid var(--color-border-secondary);
     border-radius: var(--border-radius-lg);
     box-shadow: var(--shadow-card);
+    /* clip edge-bleeding children (e.g. NodeGraph stage) to the rounded
+       corners so they don't poke past the curve */
+    overflow: hidden;
   }
 }
 
