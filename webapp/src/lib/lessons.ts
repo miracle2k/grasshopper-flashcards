@@ -36,7 +36,14 @@ export const LESSONS: Lesson[] = [
       correctFb: (input) => `Right. Reverse flips the ${input['{0}'].length} items end-to-end in the same branch.`,
       distractorFns: [
         (input) => ({ tree: NODES.graft(input), fb: "That's a graft — splits one branch into many." }),
-        (input) => ({ tree: { '{0}': [...input['{0}']] }, fb: 'Reverse always changes the order.' }),
+        (input) => {
+          const items = input['{0}'];
+          const shifted = [items[items.length - 1], ...items.slice(0, -1)];
+          return {
+            tree: { '{0}': shifted },
+            fb: "That's a shift, not a reverse — only the last item moved to the front. Reverse flips the whole sequence end-to-end.",
+          };
+        },
       ],
     }),
     variants: [
@@ -112,7 +119,7 @@ export const LESSONS: Lesson[] = [
     topic: 'graft',
     mechanic: 'choose-node',
     title: 'One branch to many',
-    prompt: 'Each item needs its own branch. Which node performs the split?',
+    prompt: 'The single branch on the left has become three single-item branches. Which node did this?',
     before: { '{0}': ['a', 'b', 'c'] },
     after: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
     answer: 'Graft',
@@ -259,8 +266,8 @@ export const LESSONS: Lesson[] = [
     tier: 2,
     topic: 'matching',
     mechanic: 'multiple-choice',
-    title: 'Matching: 1 ↔ 3',
-    prompt: 'A node takes points and radii to make circles. With one point and three radii on the inputs, how many circles come out?',
+    title: 'Shorter input repeats',
+    prompt: 'A node makes one circle per pair. How many circles come out of these inputs?',
     leftTree: { '{0}': ['pt'] },
     rightTree: { '{0}': ['r1', 'r2', 'r3'] },
     choices: [
@@ -276,9 +283,9 @@ export const LESSONS: Lesson[] = [
     tier: 2,
     topic: 'matching',
     mechanic: 'multiple-choice',
-    title: 'Matching: 2 branches paired with 1 branch',
+    title: 'Wider side wins',
     prompt:
-      'A Move node takes two inputs and produces one output per pair. Stream A (the shapes) has 2 branches. Stream B (the move vectors) has 1 branch. How many branches appear in the output?',
+      'A Move node takes shapes (Stream A) and vectors (Stream B), producing one moved shape per pair. How many branches does the output have?',
     hint: 'When one side has fewer branches, Grasshopper repeats the last branch to match the wider side.',
     leftTree: { '{0}': ['shape-a1', 'shape-a2'], '{1}': ['shape-b1'] },
     rightTree: { '{0}': ['vec'] },
@@ -315,7 +322,7 @@ export const LESSONS: Lesson[] = [
     topic: 'paths',
     mechanic: 'choose-node',
     title: 'Simplify shared prefix',
-    prompt: 'Every path starts with the same 0;0. Which node trims the shared prefix?',
+    prompt: 'Every branch on the left starts with the same leading digits. After, those leading digits are gone. Which node did it?',
     before: { '{0;0;0}': ['a'], '{0;0;1}': ['b'], '{0;0;2}': ['c'] },
     after: { '{0}': ['a'], '{1}': ['b'], '{2}': ['c'] },
     answer: 'Simplify',
@@ -381,7 +388,7 @@ export const LESSONS: Lesson[] = [
     tier: 3,
     topic: 'debug',
     mechanic: 'choose-node',
-    title: 'Which node ran? (rotate)',
+    title: 'Which node ran? (II)',
     prompt: 'Before and after are shown. Which node was applied?',
     before: { '{0}': ['a', 'b', 'c', 'd'] },
     after: { '{0}': ['b', 'c', 'd', 'a'] },
@@ -482,7 +489,7 @@ export const LESSONS: Lesson[] = [
     tier: 3,
     topic: 'debug',
     mechanic: 'choose-node',
-    title: 'Which node ran? (merge)',
+    title: 'Which node ran? (III)',
     prompt: 'Before and after are shown. Which node was applied?',
     before: { '{0;0}': ['a', 'b'], '{0;1}': ['c'] },
     after: { '{0}': ['a', 'b', 'c'] },
@@ -503,7 +510,8 @@ export const LESSONS: Lesson[] = [
     topic: 'one-drawer',
     mechanic: 'predict-output',
     title: 'Cull alternates (dynamic)',
-    prompt: 'Cull with pattern true,false runs on this list — it keeps items at even indices and drops items at odd indices. Pick the output.',
+    prompt: 'Cull with pattern true,false runs on this list. Pick the output.',
+    hint: 'true keeps, false drops — pattern repeats. Indices 0, 2, 4… are kept.',
     generate: () => {
       const alphabet = 'abcdefghijklmn'.split('');
       const len = 4 + Math.floor(Math.random() * 4);
@@ -536,7 +544,7 @@ export const LESSONS: Lesson[] = [
         label: 'Tap survivors',
         mechanic: 'tap-items',
         prompt:
-          'Cull with pattern true,false runs on this list. Tap each item that survives (the ones at even indices: 0, 2, 4…), then press Check.',
+          'Cull with pattern true,false runs on this list. Tap each item that survives, then press Check.',
         hint: 'Even indices start at 0 — the first item always survives.',
       },
     ],
