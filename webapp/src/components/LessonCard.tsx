@@ -140,6 +140,7 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
         <NodeGraph
           prompt={L.prompt}
           input={L.input || L.tree || {}}
+          inputTrees={L.inputTrees}
           graph={L.graph || { op: 'list-length' }}
           mode={L.mode || 'pick'}
           treeOptions={L.treeOptions}

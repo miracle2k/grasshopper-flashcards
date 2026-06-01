@@ -15,6 +15,8 @@ import { reverseOp, reverseCorrectFb } from './reverse';
 import { flattenOp, flattenCorrectFb } from './flatten';
 import { trimOp, trimCorrectFb } from './trim';
 import { cullEvenOp, cullEvenCorrectFb } from './cullEven';
+import { circleOp, circleCorrectFb } from './circle';
+import { moveOp, moveCorrectFb } from './move';
 import { NODES } from '../nodes';
 
 /** Generic correct-answer feedback for ops without a custom string yet. */
@@ -54,23 +56,6 @@ function makeFallback(
   };
 }
 
-/**
- * Multi-input fallback used while a multi-input op (circle, move) hasn't
- * been authored yet. Returns the first input verbatim — exists only to
- * keep the `Record<NodeGraphOp, NodeGraphOpModule>` exhaustive. Each
- * real multi-input op replaces this with its own module.
- */
-function multiInputFallback(label: { full: string; abbr: string }, arity: number): NodeGraphOpModule {
-  return {
-    label,
-    arity,
-    transform: (inputs: Tree[]) => inputs[0] ?? {},
-    genDistractors: (inputs, _g, _e) => [
-      { tree: inputs[0] ?? {}, ok: false, fb: "That's input A unchanged — op didn't fire." },
-    ],
-  };
-}
-
 export const NODE_GRAPH_OPS: Record<NodeGraphOp, NodeGraphOpModule> = {
   'list-length': liftSingle(listLengthOp),
   flatten: liftSingle(flattenOp),
@@ -80,10 +65,11 @@ export const NODE_GRAPH_OPS: Record<NodeGraphOp, NodeGraphOpModule> = {
   graft: liftSingle(makeFallback({ full: 'Graft', abbr: 'G' }, NODES.graft)),
   simplify: liftSingle(makeFallback({ full: 'Simplify', abbr: 'S' }, NODES.simplify)),
   sort: liftSingle(makeFallback({ full: 'Sort', abbr: '↕' }, NODES.sort)),
-  // Multi-input ops — real modules land in the follow-up commit. The
-  // fallbacks here keep the registry exhaustive without leaking semantics.
-  circle: multiInputFallback({ full: 'Circle', abbr: 'C' }, 2),
-  move: multiInputFallback({ full: 'Move', abbr: 'M' }, 2),
+  // Multi-input matching-rule ops — share the genMatchingDistractors and
+  // pairMatch machinery in ./matching.ts so the misconception family is
+  // authored once and the per-op file is just labels + copy.
+  circle: circleOp,
+  move: moveOp,
 };
 
 /** Look up the correct-answer feedback string for a graph config. */
@@ -99,6 +85,10 @@ export function correctFb(graph: NodeGraphConfig): string {
       return trimCorrectFb();
     case 'cullEven':
       return cullEvenCorrectFb();
+    case 'circle':
+      return circleCorrectFb();
+    case 'move':
+      return moveCorrectFb();
     default:
       return GENERIC_CORRECT_FB;
   }

@@ -8,9 +8,14 @@ import { genChooseNode, genPredict } from './generators';
  *   - Practical-SVG lessons L40–L50 (need SVG visuals we're not porting)
  *   - Sequence + tap-rows mechanics (not implemented in the webapp's mechanic set)
  *   - L31 (recognise-paths over a literal label list — would need its own mechanic)
+ *   - L14 ("How many items survive flatten?") — structurally identical to
+ *     L26's "Flatten on input" node-graph variant, which covers the same
+ *     teaching point (per-branch listLength after a flatten on the input
+ *     pin) inside the canonical canvas. L26 subsumes it.
  *
  * Everything else: multiple-choice, predict-output, choose-node, place-items,
- * place-build, tap-items. Generators come along so Quiz cards are random by default.
+ * place-build, tap-items, node-graph. Generators come along so Quiz cards
+ * are random by default.
  */
 export const LESSONS: Lesson[] = [
   // ---------- ONE-DRAWER OPERATIONS ----------
@@ -211,51 +216,8 @@ export const LESSONS: Lesson[] = [
     ],
     generate: () => ({ input: inputGens.nestedMulti() }),
   },
-  {
-    id: 'L14',
-    tier: 2,
-    topic: 'flatten',
-    mechanic: 'multiple-choice',
-    title: 'How many items survive flatten?',
-    reveal: { transform: 'flatten' },
-    prompt: 'Flatten this tree. How many items does the output branch hold?',
-    tree: { '{0;0}': ['a', 'b'], '{0;1}': ['c', 'd', 'e'], '{1;0}': ['f'] },
-    choices: [
-      { label: '3', ok: false, fb: 'Three is the branch count, not the item count.' },
-      { label: '6', ok: true, fb: 'Right. Flatten preserves every item: 2 + 3 + 1.' },
-      { label: '1', ok: false, fb: 'Flatten merges branches but not items.' },
-      { label: '8', ok: false, fb: 'No items appear or disappear.' },
-    ],
-    cols: 4,
-    generate: () => {
-      const tree = inputGens.multiBranchTree(null, 1, 3);
-      const branches = Object.values(tree);
-      const total = branches.reduce((s, b) => s + b.length, 0);
-      const branchCount = branches.length;
-      const sumExpr = branches.map((b) => b.length).join(' + ');
-      const cands = [
-        { n: branchCount, fb: `${branchCount} is the branch count, not the item count.` },
-        { n: total - 1, fb: "Off by one — flatten doesn't drop any item." },
-        { n: total + 1, fb: 'Off by one — recount each branch.' },
-        { n: total + 2, fb: 'Too many — no items appear from nowhere.' },
-        { n: Math.max(1, total - 2), fb: 'Too few — recount each branch.' },
-      ];
-      const seen = new Set([total]);
-      const distractors: typeof cands = [];
-      for (const c of cands) {
-        if (c.n > 0 && !seen.has(c.n)) {
-          seen.add(c.n);
-          distractors.push(c);
-        }
-        if (distractors.length === 3) break;
-      }
-      const choices = shuffle([
-        { label: String(total), ok: true, fb: `Right. Flatten preserves every item: ${sumExpr} = ${total}.` },
-        ...distractors.map((d) => ({ label: String(d.n), ok: false, fb: d.fb })),
-      ]);
-      return { tree, input: tree, choices };
-    },
-  },
+  // L14 deleted — see file header. L26's "Flatten on input" variant
+  // teaches the same rule on the canonical node-graph canvas.
 
   // ---------- GRAFT+FLATTEN SYMMETRY ----------
   {
@@ -277,40 +239,76 @@ export const LESSONS: Lesson[] = [
   },
 
   // ---------- MATCHING ----------
+  // L17 and L18 both teach Grasshopper's matching rule by rendering it
+  // on the canonical NodeGraph canvas: two source nodes (one per input
+  // pin) feeding an op with arity=2 (Circle / Move). The matching rule
+  // itself lives in pairMatch() (lib/nodes.ts); the misconception
+  // family — "counted one input only", "multiplied", "summed" — lives
+  // in lib/nodeGraphOps/matching.ts and is shared across both ops.
+  // Each lesson is just the declarative spec.
   {
     id: 'L17',
     tier: 2,
     topic: 'matching',
-    mechanic: 'multiple-choice',
+    mechanic: 'node-graph',
     title: 'Shorter input repeats',
-    prompt: 'A node makes one circle per pair. How many circles come out of these inputs?',
-    leftTree: { '{0}': ['pt'] },
-    rightTree: { '{0}': ['r1', 'r2', 'r3'] },
-    choices: [
-      { label: '1', ok: false, fb: 'When one side has fewer, it repeats — so all three radii are used.' },
-      { label: '3', ok: true, fb: 'Right. The single point pairs with each radius — 3 circles.' },
-      { label: '4', ok: false, fb: 'No new pairings appear from nowhere.' },
-      { label: '0', ok: false, fb: 'A pair can still happen; the shorter side just repeats its last value.' },
+    prompt:
+      'A Circle node makes one circle per (point, radius) pair. Pick the output tree this graph produces.',
+    graph: { op: 'circle', inputs: [{ label: 'point' }, { label: 'radii' }] },
+    mode: 'pick',
+    inputTrees: [
+      { '{0}': ['pt-A'] },
+      { '{0}': ['r-1', 'r-2', 'r-3'] },
     ],
-    cols: 4,
+    generate: () => {
+      // L17 always exercises the within-branch matching rule: each input
+      // is a single branch, but with different item counts so the shorter
+      // side has to repeat. Random widths reseed each render.
+      const pts = inputGens.flatList(1, 2);
+      // Make the radii branch obviously the wider one (and never equal).
+      let radiiLen = randInt(2, 4);
+      const ptsLen = pts['{0}'].length;
+      if (radiiLen === ptsLen) radiiLen += 1;
+      const radii: Tree = {
+        '{0}': Array.from({ length: radiiLen }, (_, i) => `r-${i + 1}`),
+      };
+      // Relabel points so they read as points, not generic letters.
+      const ptItems = pts['{0}'].map((_, i) => `pt-${String.fromCharCode(65 + i)}`);
+      return { inputTrees: [{ '{0}': ptItems }, radii] };
+    },
   },
   {
     id: 'L18',
     tier: 2,
     topic: 'matching',
-    mechanic: 'multiple-choice',
+    mechanic: 'node-graph',
     title: 'Wider side wins',
     prompt:
-      'A Move node takes shapes (Stream A) and vectors (Stream B), producing one moved shape per pair. How many branches does the output have?',
+      'A Move node takes shapes (Stream A) and vectors (Stream B), producing one moved shape per (shape, vector) pair. Pick the output tree.',
     hint: 'When one side has fewer branches, Grasshopper repeats the last branch to match the wider side.',
-    leftTree: { '{0}': ['shape-a1', 'shape-a2'], '{1}': ['shape-b1'] },
-    rightTree: { '{0}': ['vec'] },
-    choices: [
-      { label: '1', ok: false, fb: 'No — the output branch count follows the wider input (2 here). The lone right branch is reused.' },
-      { label: '2', ok: true, fb: 'Right. The output has as many branches as the wider input (2).' },
-      { label: '3', ok: false, fb: 'No new branches appear out of nowhere — pairing tops out at the wider input.' },
+    graph: { op: 'move', inputs: [{ label: 'shapes' }, { label: 'vectors' }] },
+    mode: 'pick',
+    inputTrees: [
+      { '{0}': ['shape-a1', 'shape-a2'], '{1}': ['shape-b1'] },
+      { '{0}': ['vec'] },
     ],
-    cols: 3,
+    generate: () => {
+      // L18 exercises the BRANCH-axis matching rule: shapes has 2 branches,
+      // vectors has 1. Each render reseeds the per-branch item widths so
+      // the surface answer stays fresh, but the structural lesson — "wider
+      // side wins, shorter repeats its last branch" — is invariant.
+      const a0 = randInt(1, 3);
+      const a1 = randInt(1, 2);
+      const vlen = 1; // keep vectors single-branch single-vector for the lesson
+      const shapes: Tree = {
+        '{0}': Array.from({ length: a0 }, (_, i) => `shape-a${i + 1}`),
+        '{1}': Array.from({ length: a1 }, (_, i) => `shape-b${i + 1}`),
+      };
+      const vectors: Tree = {
+        '{0}': Array.from({ length: vlen }, (_, i) => `vec-${i + 1}`),
+      };
+      return { inputTrees: [shapes, vectors] };
+    },
   },
   {
     id: 'L19',
