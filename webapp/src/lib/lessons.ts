@@ -329,6 +329,7 @@ export const LESSONS: Lesson[] = [
     title: 'Fix the mismatch',
     prompt:
       'You want each item in the left list paired with the matching item on the right — but they keep multiplying. Which node on the LEFT input fixes it?',
+    hint: 'Picture a second input list of vectors with 3 branches. Today the LEFT list has one branch, so its single item pairs with every vector — every output uses item a. After the fix, left\'s three items pair 1-to-1: a→x, b→y, c→z.',
     before: { '{0}': ['a', 'b', 'c'] },
     after: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
     answer: 'Graft',
