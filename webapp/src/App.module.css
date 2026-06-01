@@ -19,64 +19,50 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* iOS-style header: shows a large title at the top of the page; on scroll
-   it collapses to a compact 44-pt nav bar with a hairline border. We use a
-   single sticky bar whose height transitions, swapping the visible title
-   content via CSS without negative-margin layout tricks. */
-.header {
+/* iOS large-title pattern.
+   At rest: only the large title is visible, sitting in normal flow at the top
+   of the scroll content. There is NO bar — the title IS the header.
+   On scroll: a compact bar grows in from the top of the scroll container,
+   filled with a translucent blur, a hairline border, and a smaller title.
+   The large title remains in the content and scrolls away under the bar.
+
+   The bar is `position: sticky` with `height: 0` at rest and `height: 44px`
+   when `.show` is applied. The grow animation is the "header appearing"
+   transition. No negative margins, no overlays. */
+.compactNav {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: var(--color-surface-translucent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  padding: 0 16px;
-  border-bottom: 1px solid transparent;
-  transition: border-color 200ms ease;
-  display: grid;
-  /* Stack large + compact in the same grid cell so only one is visible at a
-     time; the bar's height is governed by whichever is currently shown. */
-}
-.header.scrolled {
-  border-bottom-color: var(--color-border-tertiary);
-}
-
-.largeTitle {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.022em;
-  color: var(--color-text-primary);
-  margin: 0;
-  padding: 6px 0 10px;
-  line-height: 1.1;
-  transition: opacity 160ms ease, transform 160ms ease, height 200ms ease, padding 200ms ease;
-  overflow: hidden;
-}
-.largeTitle.hide {
-  opacity: 0;
-  transform: translateY(-4px);
-  padding: 0;
   height: 0;
-  pointer-events: none;
-}
-
-.compactRow {
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 0;
-  overflow: hidden;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.005em;
   color: var(--color-text-primary);
-  opacity: 0;
-  transition: opacity 160ms ease, height 200ms ease;
-  pointer-events: none;
+  background: var(--color-surface-translucent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--color-border-tertiary);
+  transition: height 220ms cubic-bezier(.2,.7,.2,1);
 }
-.compactRow.show {
+.compactNav.show {
   height: 44px;
-  opacity: 1;
+}
+
+.header {
+  padding: 8px 16px 14px;
+  background: var(--color-background);
+}
+.largeTitle {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.024em;
+  line-height: 1.1;
+  color: var(--color-text-primary);
 }
 
 .tabContent {
