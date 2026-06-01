@@ -268,6 +268,14 @@ function Canvas({ trees, pins, graph, panel }: CanvasProps) {
           {!isMulti && graph.inputMod && <PinModBadge mod={graph.inputMod} side="in" />}
           <span className={s.opLabel}>{label.full}</span>
           {graph.outputMod && <PinModBadge mod={graph.outputMod} side="out" />}
+          {/* Hand-drawn annotation pointing at the modifier badge with a
+              "flatten" / "graft" label. Absolute-positioned above the
+              pill, inside .op which is the pin badge's parent — so the
+              annotation tracks the badge if the pill ever resizes. */}
+          {!isMulti && graph.inputMod && (
+            <PinModAnnotation mod={graph.inputMod} side="in" />
+          )}
+          {graph.outputMod && <PinModAnnotation mod={graph.outputMod} side="out" />}
         </div>
         <span className={s.pin + ' ' + s.pinOut} ref={opOutRef} aria-hidden="true" />
       </div>
@@ -310,6 +318,55 @@ function PinModBadge({ mod, side }: { mod: PinModifier; side: 'in' | 'out' }) {
       title={title}
     >
       {mod === 'flatten' ? FLATTEN_GLYPH : GRAFT_GLYPH}
+    </span>
+  );
+}
+
+/**
+ * Hand-drawn "flatten" / "graft" annotation pointing at the pin-modifier
+ * badge from above. The pin-mod glyph alone is easy to miss; the
+ * sketched word + arrow gives a learner a louder cue without competing
+ * with the operator name.
+ *
+ * Mirrors itself for the output side: label and curve flip so the arrow
+ * still terminates on the badge. Layout-wise the annotation is
+ * absolutely-positioned inside .op (the same flex container that holds
+ * the badge), so it tracks the badge automatically — no measure pass.
+ *
+ * pointer-events: none in the CSS so it never intercepts clicks.
+ */
+function PinModAnnotation({ mod, side }: { mod: PinModifier; side: 'in' | 'out' }) {
+  if (!mod) return null;
+  const word = mod === 'flatten' ? 'flatten' : 'graft';
+  const cls = s.modAnnotation + ' ' + (side === 'in' ? s.modAnnotationIn : s.modAnnotationOut);
+  return (
+    <span className={cls} aria-hidden="true">
+      <span className={s.modWord}>{word}</span>
+      <svg
+        className={s.modArrow}
+        viewBox="0 0 44 28"
+        width="44"
+        height="28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {/* Two curves and an arrowhead. The path is flipped horizontally
+            for the output side so the head still lands on the badge. */}
+        {side === 'in' ? (
+          <>
+            <path d="M 36 2 C 30 4, 22 8, 14 22" />
+            <path d="M 9 17 L 14 22 L 19 18" />
+          </>
+        ) : (
+          <>
+            <path d="M 8 2 C 14 4, 22 8, 30 22" />
+            <path d="M 25 18 L 30 22 L 35 17" />
+          </>
+        )}
+      </svg>
     </span>
   );
 }

@@ -227,6 +227,64 @@
   flex: 0 0 22px;
 }
 
+/* Hand-drawn "flatten" / "graft" annotation pointing at the badge. The
+   .op pill is the positioning ancestor (position: relative below); the
+   annotation lives above the pill in its own absolute box. We don't
+   measure DOM positions — instead, the annotation pins itself to the
+   pill's left edge (for inputMod) or right edge (for outputMod), and
+   the SVG arrow's tip is sized to land roughly over the badge centre
+   (~11 px in from the pill's edge — same as the badge's centre offset
+   given its 22 px width + the .op pill's 12 px horizontal padding). */
+.op {
+  /* Already exists higher up — re-declaring here just to document the
+     fact that the annotation children need it. (CSS modules merge; the
+     existing .op block above will satisfy positioning either way.) */
+  position: relative;
+}
+.modAnnotation {
+  position: absolute;
+  top: -30px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  color: var(--color-text-warning);
+  /* Tilt very slightly so the label reads as hand-jotted, not aligned. */
+  transform: rotate(-3deg);
+  transform-origin: center bottom;
+}
+.modAnnotation:where(.modAnnotationOut) {
+  transform: rotate(3deg);
+}
+.modAnnotationIn {
+  /* Anchor the annotation's RIGHT edge near the badge's centre. The
+     badge sits at left:12px (pill padding) and is 22px wide, so its
+     centre is 23px from the pill's left edge. The SVG arrow's tip is
+     ~14 px from the annotation's left edge, so offsetting left:-26px
+     places the tip on the badge. */
+  left: -26px;
+}
+.modAnnotationOut {
+  right: -26px;
+}
+.modWord {
+  font-family: 'Caveat', 'Bradley Hand', 'Comic Sans MS', cursive;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  /* Solid backdrop so the word stays legible even if it overlaps a
+     wire underneath. Same canvas colour as the stage background. */
+  background: color-mix(in srgb, var(--color-background-secondary) 92%, transparent);
+  padding: 0 4px;
+  border-radius: 3px;
+  margin-bottom: -2px;
+}
+.modArrow {
+  display: block;
+  opacity: 0.85;
+}
+
 /* Build mode — the panel now renders a real interactive Outline. We only
    need to skin the pill that lands inside a branch (slotFilled) and the
    shake animation when the user drops a count that has no place in the
