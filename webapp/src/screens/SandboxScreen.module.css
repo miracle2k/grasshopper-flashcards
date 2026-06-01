@@ -32,6 +32,13 @@
 
 .treeBox > * {
   min-width: max-content;
+  /* Keep the inner Outline at least as tall as the treeBox, so the vertical
+     scrollbar only appears when content actually overflows. Without this,
+     a transformation that shrinks the tree (flatten, cull, etc.) causes the
+     scrollbar to vanish mid-FLIP, scrollTop snaps to 0, and pill positions
+     jump as the content rebounds upward. With it, short trees leave empty
+     canvas below them and the animation runs without scroll-clamp jitter. */
+  min-height: 100%;
 }
 
 .controls {
