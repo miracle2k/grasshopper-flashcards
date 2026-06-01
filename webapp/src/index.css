@@ -179,12 +179,6 @@ a { color: var(--color-text-info); }
   outline-offset: 1px;
 }
 
-.gh-new-zone {
-  /* Defined as a global hook so drag hit-testing in usePointerDrag can match
-     it by className without the CSS-module hash. The visual rules live in
-     mechanics' Mechanics.module.css (.newZone). */
-}
-
 .gh-drop {
   margin-left: 10px;
   display: inline-flex; align-items: center;

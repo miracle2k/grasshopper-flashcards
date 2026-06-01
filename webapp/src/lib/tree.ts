@@ -42,6 +42,39 @@ export function expandRows(tree: Tree): OutlineRow[] {
   return out;
 }
 
+/**
+ * Drop empty-items keys whose descendants exist as their own keys. Those
+ * are "synthetic ancestor" rows that the Outline renders as folder-only
+ * anyway — visually indistinguishable from a real null-ancestor row, so
+ * structural equality should ignore them.
+ *
+ * Used by the build mechanics (PlaceBuild, NodeGraph BuildVariant) so a
+ * gesture-built tree compares equal to the canonical expected tree even
+ * when the user had to retain a parent branch (e.g. `{0}: []`) as the
+ * substrate for demoting siblings into `{0;0}`, `{0;1}`.
+ */
+export function stripSyntheticAncestors(tree: Tree): Tree {
+  const keys = Object.keys(tree);
+  const parts: Record<string, number[]> = {};
+  for (const k of keys) parts[k] = parsePath(k);
+  const out: Tree = {};
+  for (const k of keys) {
+    if (tree[k].length === 0) {
+      const me = parts[k];
+      const hasChild = keys.some((other) => {
+        if (other === k) return false;
+        const op = parts[other];
+        if (op.length <= me.length) return false;
+        for (let i = 0; i < me.length; i++) if (op[i] !== me[i]) return false;
+        return true;
+      });
+      if (hasChild) continue;
+    }
+    out[k] = tree[k];
+  }
+  return out;
+}
+
 /** Cheap structural equality on trees (paths + ordered items). */
 export function treeEqual(a: Tree, b: Tree): boolean {
   const ak = Object.keys(a);

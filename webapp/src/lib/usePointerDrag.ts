@@ -7,17 +7,18 @@ import { useCallback, useRef } from 'react';
  *   - first pointermove past a small threshold — clone the pill into a fixed
  *     "ghost" follower that tracks the cursor, hide the original
  *   - pointermove — keep the ghost under the cursor, hit-test the element
- *     under the pointer for `.gh-drop` / `.gh-new-zone` highlights
+ *     under the pointer for `[data-drop-id]` / class-based zone highlights
  *   - pointerup — final hit-test, call onDrop with the matched zone (if any)
  *
  * The component using this hook attaches the returned handlers to each pill
  * element. The drag zones declare themselves with `data-drop-id="<id>"` (for
- * place-items slots) or by matching a CSS class (for the build zone).
+ * per-branch slots inside an Outline) or by matching a CSS class (for
+ * surrounding "drop-anywhere-in-this-region" semantics).
  */
 
 export type DragHit = {
   dropId?: string; // matched data-drop-id="..." element
-  hitClass?: string; // matched .className element (e.g. 'gh-new-zone')
+  hitClass?: string; // matched .className element (e.g. 'gh-input-zone')
 };
 
 export type DragOptions = {

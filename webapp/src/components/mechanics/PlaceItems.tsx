@@ -14,16 +14,24 @@ type Props = {
 };
 
 /**
- * place-items: input tree's pills are draggable. Drop them into the pre-built
- * empty target branches. Validated on every drop — once every input pill is
- * placed AND every branch has exactly its expected items in order, we win.
+ * place-items: the input tree's pills are draggable; drop them into the
+ * pre-built empty target branches. Both the input and the target are
+ * rendered through the canonical `<Outline>` component (target uses
+ * `dropTargets` to expose a slot on each branch). Validation runs on every
+ * drop — once every input pill is placed AND every branch holds exactly
+ * its expected items in order, we win.
+ *
+ * Drag-back semantics: drop an already-placed pill on the input outline to
+ * return it. Drop it on a different target branch to move it. Mirrors the
+ * gesture vocabulary in PlaceBuild and NodeGraph's BuildVariant.
  */
+
+const INPUT_ZONE_CLASS = 'gh-input-zone';
+
 export default function PlaceItems({ prompt, input, branches, hint, onCorrect }: Props) {
   // Source items, flattened in input order. Each is consumed exactly once.
   const sourceItems = useMemo(() => Object.values(input).flat(), [input]);
 
-  // State: which source items still in tray, plus what's in each drop slot.
-  const [tray, setTray] = useState<string[]>(sourceItems);
   const [placed, setPlaced] = useState<Record<string, string[]>>(() => {
     const init: Record<string, string[]> = {};
     for (const b of branches) init[b.path] = [];
@@ -32,11 +40,12 @@ export default function PlaceItems({ prompt, input, branches, hint, onCorrect }:
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const [hoverClass, setHoverClass] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const dropTargets = useMemo(() => {
     const m: Record<string, string> = {};
-    for (const b of branches) m[b.path] = 'slot-' + b.path.replace(/[^\w]/g, '_');
+    for (const b of branches) m[b.path] = 'pi-slot-' + b.path.replace(/[^\w]/g, '_');
     return m;
   }, [branches]);
   const idToPath = useMemo(() => {
@@ -44,6 +53,12 @@ export default function PlaceItems({ prompt, input, branches, hint, onCorrect }:
     for (const [path, id] of Object.entries(dropTargets)) m[id] = path;
     return m;
   }, [dropTargets]);
+
+  const tray = useMemo(() => {
+    const allPlaced = new Set<string>();
+    for (const items of Object.values(placed)) for (const it of items) allPlaced.add(it);
+    return sourceItems.filter((it) => !allPlaced.has(it));
+  }, [placed, sourceItems]);
 
   const check = useCallback(
     (next: Record<string, string[]>, nextTray: string[]) => {
@@ -65,84 +80,134 @@ export default function PlaceItems({ prompt, input, branches, hint, onCorrect }:
       } else {
         setFb({
           kind: 'bad',
-          text: 'All placed, but the arrangement doesn\'t match. Drag items back to the input and try again.',
+          text: "All placed, but the arrangement doesn't match. Drag items back to the input and try again.",
         });
       }
     },
     [branches, onCorrect],
   );
 
+  // Track whether the drag is from a placed pill (so we can also support
+  // drop-onto-input to return it). Tray-side pills don't need provenance —
+  // dropping them off-target is a no-op already.
+  const dragFromPlacedRef = useRef(false);
+
   const handleDrop = useCallback(
     (hit: DragHit, item: string) => {
       setHoverId(null);
-      if (!hit.dropId) return;
-      const targetPath = idToPath[hit.dropId];
-      if (!targetPath) return;
-      setPlaced((prev) => {
-        const next: Record<string, string[]> = {};
-        for (const p of Object.keys(prev)) {
-          // remove the item from any other slot first
-          next[p] = prev[p].filter((x) => x !== item);
-        }
-        next[targetPath] = [...next[targetPath], item];
-        // recompute tray: source minus all-placed
-        const allPlaced = new Set(Object.values(next).flat());
-        const newTray = sourceItems.filter((it) => !allPlaced.has(it));
-        setTray(newTray);
-        // defer check until state settles
-        queueMicrotask(() => check(next, newTray));
-        return next;
-      });
+      setHoverClass(null);
+      const fromPlaced = dragFromPlacedRef.current;
+      dragFromPlacedRef.current = false;
+
+      if (hit.dropId) {
+        const targetPath = idToPath[hit.dropId];
+        if (!targetPath) return;
+        setPlaced((prev) => {
+          const next: Record<string, string[]> = {};
+          for (const p of Object.keys(prev)) next[p] = prev[p].filter((x) => x !== item);
+          next[targetPath] = [...next[targetPath], item];
+          const allPlaced = new Set(Object.values(next).flat());
+          const newTray = sourceItems.filter((it) => !allPlaced.has(it));
+          queueMicrotask(() => check(next, newTray));
+          return next;
+        });
+        return;
+      }
+
+      // Drop on the input outline area — return the pill to the input.
+      // Only applies to drags that originated from a placed pill (tray-side
+      // pills are already in the input).
+      if (fromPlaced && hit.hitClass === INPUT_ZONE_CLASS) {
+        setPlaced((prev) => {
+          const next: Record<string, string[]> = {};
+          for (const p of Object.keys(prev)) next[p] = prev[p].filter((x) => x !== item);
+          const allPlaced = new Set(Object.values(next).flat());
+          const newTray = sourceItems.filter((it) => !allPlaced.has(it));
+          queueMicrotask(() => check(next, newTray));
+          return next;
+        });
+      }
     },
     [check, idToPath, sourceItems],
   );
 
   const drag = usePointerDrag({
-    onHover: (hit) => setHoverId(hit.dropId || null),
+    zoneClasses: [INPUT_ZONE_CLASS],
+    onHover: (hit) => {
+      setHoverId(hit.dropId || null);
+      setHoverClass(hit.hitClass || null);
+    },
     onDrop: handleDrop,
   });
 
-  // Apply hover highlight to drop targets via direct DOM manipulation —
-  // ReactDOM doesn't re-render fast enough for smooth pointer-following.
-  // We toggle .over on the matching drop element from the card root.
-  useHoverHighlight(cardRef, hoverId);
+  // Hover highlight via direct DOM — ReactDOM can't keep up with a smooth
+  // pointer follow if we route every move through state.
+  useEffect(() => {
+    if (!cardRef.current) return;
+    const all = cardRef.current.querySelectorAll<HTMLElement>('[data-drop-id]');
+    all.forEach((el) => {
+      el.classList.toggle('over', el.getAttribute('data-drop-id') === hoverId);
+    });
+    const zone = cardRef.current.querySelector<HTMLElement>('.' + INPUT_ZONE_CLASS);
+    if (zone) {
+      zone.classList.toggle(
+        'over',
+        hoverClass === INPUT_ZONE_CLASS && dragFromPlacedRef.current,
+      );
+    }
+  }, [hoverId, hoverClass]);
 
-  // Build the "placed" tree for the output outline, including empty branches.
+  // Render the target as the canonical outline, preserving the pre-built
+  // branch shape so the user sees what they're filling in.
   const placedTree: Tree = useMemo(() => {
     const t: Tree = {};
     for (const b of branches) t[b.path] = placed[b.path];
     return t;
   }, [branches, placed]);
 
-  // Build the "tray" tree (just the input minus what's been placed).
+  // Render the input outline preserving its original branch shape so the
+  // source still looks recognisable, just with consumed pills missing.
   const trayTree: Tree = useMemo(() => {
     const t: Tree = {};
-    // We preserve original branch structure of the input so the source still
-    // looks recognisable as the input outline, with consumed pills missing.
     for (const [path, items] of Object.entries(input)) {
       t[path] = items.filter((it) => tray.includes(it));
     }
     return t;
   }, [input, tray]);
 
+  const onInputPillPointerDown = (e: React.PointerEvent<HTMLElement>, item: string) => {
+    if (locked) return;
+    dragFromPlacedRef.current = false;
+    drag.onPointerDown(e, item);
+  };
+
+  const onTargetPillPointerDown = (e: React.PointerEvent<HTMLElement>, item: string) => {
+    if (locked) return;
+    dragFromPlacedRef.current = true;
+    drag.onPointerDown(e, item);
+  };
+
   return (
     <div ref={cardRef}>
       {prompt && <div className={s.prompt} dangerouslySetInnerHTML={{ __html: prompt }} />}
       <div className={s.sectionLabel}>Input (drag from here)</div>
-      <Outline
-        tree={trayTree}
-        pillProps={(_path, item) =>
-          locked
-            ? {}
-            : {
-                className: 'gh-pill drag',
-                onPointerDown: (e: React.PointerEvent<HTMLElement>) => drag.onPointerDown(e, item),
-                onPointerMove: drag.onPointerMove,
-                onPointerUp: drag.onPointerUp,
-                onPointerCancel: drag.onPointerCancel,
-              }
-        }
-      />
+      <div className={INPUT_ZONE_CLASS}>
+        <Outline
+          tree={trayTree}
+          pillProps={(_path, item) =>
+            locked
+              ? {}
+              : {
+                  className: 'gh-pill drag',
+                  onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+                    onInputPillPointerDown(e, item),
+                  onPointerMove: drag.onPointerMove,
+                  onPointerUp: drag.onPointerUp,
+                  onPointerCancel: drag.onPointerCancel,
+                }
+          }
+        />
+      </div>
       <div className={s.arrowDown}>↓</div>
       <div className={s.sectionLabel}>After this node</div>
       <Outline
@@ -153,7 +218,9 @@ export default function PlaceItems({ prompt, input, branches, hint, onCorrect }:
             ? {}
             : {
                 className: 'gh-pill drag',
-                onPointerDown: (e: React.PointerEvent<HTMLElement>) => drag.onPointerDown(e, item),
+                'data-no-swipe': true,
+                onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+                  onTargetPillPointerDown(e, item),
                 onPointerMove: drag.onPointerMove,
                 onPointerUp: drag.onPointerUp,
                 onPointerCancel: drag.onPointerCancel,
@@ -164,16 +231,4 @@ export default function PlaceItems({ prompt, input, branches, hint, onCorrect }:
       <Feedback value={fb} />
     </div>
   );
-}
-
-// imperatively keep the .over class on the right slot — avoids a re-render
-// for every pixel of pointer motion.
-function useHoverHighlight(ref: React.RefObject<HTMLElement>, dropId: string | null) {
-  useEffect(() => {
-    if (!ref.current) return;
-    const all = ref.current.querySelectorAll<HTMLElement>('[data-drop-id]');
-    all.forEach((el) => {
-      el.classList.toggle('over', el.getAttribute('data-drop-id') === dropId);
-    });
-  }, [ref, dropId]);
 }

@@ -3,6 +3,7 @@ import s from './Mechanics.module.css';
 import type { PlaceBuildGoal, Tree } from '../../types';
 import Outline from '../Outline';
 import { Feedback, type FeedbackState } from './Feedback';
+import { stripSyntheticAncestors, treeEqual } from '../../lib/tree';
 import { usePointerDrag, type DragHit } from '../../lib/usePointerDrag';
 
 type Props = {
@@ -13,151 +14,300 @@ type Props = {
   onCorrect: () => void;
 };
 
-const GOAL_LABELS: Record<
+/**
+ * place-build: the user constructs the output tree from scratch using the
+ * SAME canonical Outline component the rest of the app renders. The previous
+ * implementation rendered a bespoke "drop next item" zone with a flat list of
+ * placed pills; that diverged visually from the input outline above it, and
+ * couldn't express the actual tree shape for the goal (especially `graft`,
+ * which puts each item on its own branch).
+ *
+ * Mechanic:
+ *   - Input outline above — pills are draggable. Drag one out, it disappears
+ *     from the input (it's been placed).
+ *   - Built tree below — interactive Outline with reorder / indent / delete
+ *     gestures and a `+` footer to add empty branches. Drop input pills onto
+ *     a branch to fill it.
+ *   - Drag an in-tree pill onto another branch to move it.
+ *   - Drag an in-tree pill back onto the input outline to return it.
+ *
+ * Validation: each tree mutation runs `treeEqual(built, expected)` where the
+ * expected tree is derived from the goal (graft / reverse / flatten). On
+ * match the panel locks and `onCorrect` fires.
+ */
+
+const GOAL_FB: Record<
   PlaceBuildGoal,
-  { out: string; zone: string; successFb: string; orderFb: string }
+  { successFb: string; orderFb: string; sectionLabel: string }
 > = {
   graft: {
-    out: 'Build the output (one item per branch, in input order)',
-    zone: '+ drop next item — graft puts it in its own new branch',
-    successFb: "Correct — each item now lives in its own branch, in the original order. That's graft.",
+    sectionLabel: 'Build the output — one item per branch, in input order',
+    successFb:
+      "Correct — each item now lives in its own branch, in the original order. That's graft.",
     orderFb:
-      "All items placed, but the order doesn't match graft. Graft keeps the original sequence: first item → first new branch.",
+      "All items placed, but it doesn't match graft. Graft keeps the original sequence: first item on the first new branch, then the next, and so on.",
   },
   reverse: {
-    out: 'Build the output (single branch, items in reverse order)',
-    zone: '+ drop next item — reverse keeps one branch with the input flipped',
-    successFb: "Correct — one branch, items end-to-end in reverse of the input. That's reverse.",
+    sectionLabel: 'Build the output — single branch, items in reverse order',
+    successFb:
+      "Correct — one branch, items end-to-end in reverse of the input. That's reverse.",
     orderFb:
-      "All items placed, but the order isn't reversed. Reverse flips the whole sequence.",
+      "All items placed, but the order isn't reversed. Reverse flips the whole sequence end-to-end.",
   },
   flatten: {
-    out: 'Build the output (drop everything into one branch, in branch order)',
-    zone: '+ drop next item — flatten merges every item into one branch',
+    sectionLabel:
+      'Build the output — every item into a single branch, in branch order',
     successFb:
       'Correct — every item from every input branch lands on a single output branch, in order.',
     orderFb:
-      "All items placed, but the order doesn't match flatten. Flatten walks branches in order, concatenating their items.",
+      "All items placed, but it doesn't match flatten. Flatten walks the input branches top-to-bottom; within each branch, items keep their order.",
   },
 };
 
-const ZONE_CLASS = 'gh-new-zone';
+const INPUT_ZONE_CLASS = 'gh-input-zone';
+
+/** Derive the target tree for the given goal. */
+function expectedTreeFor(goal: PlaceBuildGoal, input: Tree): Tree {
+  const items = Object.values(input).flat();
+  if (goal === 'graft') {
+    const t: Tree = {};
+    items.forEach((it, i) => {
+      t['{0;' + i + '}'] = [it];
+    });
+    return t;
+  }
+  if (goal === 'reverse') return { '{0}': [...items].reverse() };
+  return { '{0}': items };
+}
 
 export default function PlaceBuild({ prompt, input, goal, hint, onCorrect }: Props) {
-  const labels = GOAL_LABELS[goal];
-
+  const labels = GOAL_FB[goal];
   const sourceItems = useMemo(() => Object.values(input).flat(), [input]);
-  const expected = useMemo(() => {
-    if (goal === 'reverse') return [...sourceItems].reverse();
-    return [...sourceItems];
-  }, [goal, sourceItems]);
+  const expected = useMemo(() => expectedTreeFor(goal, input), [goal, input]);
 
-  const [placed, setPlaced] = useState<string[]>([]);
+  // The user's evolving tree. Starts empty — Outline renders just its `+`
+  // footer until the user adds a branch (or drops an item, which fails until
+  // there is a branch to drop INTO — same as NodeGraph's BuildVariant).
+  const [built, setBuilt] = useState<Tree>({});
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
-  const [zoneHot, setZoneHot] = useState(false);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [hoverClass, setHoverClass] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const tray = useMemo(
-    () => sourceItems.filter((it) => !placed.includes(it)),
-    [sourceItems, placed],
-  );
+  // Flatten the built tree's items so we can compute "what's still in input"
+  // (the tray) without iterating the tree every render.
+  const placed = useMemo(() => {
+    const set = new Set<string>();
+    for (const items of Object.values(built)) for (const it of items) set.add(it);
+    return set;
+  }, [built]);
 
-  const trayTree: Tree = useMemo(() => {
+  // Re-render the input outline with only the still-unplaced pills, keeping
+  // the source's original branch shape so the panel still LOOKS like the
+  // input outline — just with consumed pills missing.
+  const inputTrayTree: Tree = useMemo(() => {
     const t: Tree = {};
     for (const [path, items] of Object.entries(input)) {
-      t[path] = items.filter((it) => !placed.includes(it));
+      t[path] = items.filter((it) => !placed.has(it));
     }
     return t;
   }, [input, placed]);
 
-  const builtTree: Tree = useMemo(() => {
-    if (placed.length === 0) return {};
-    if (goal === 'graft') {
-      const t: Tree = {};
-      placed.forEach((it, i) => {
-        t['{0;' + i + '}'] = [it];
-      });
-      return t;
+  // Drop-targets for the built outline: one id per branch path. The `+`
+  // footer-added empty branches still get an id because we key off the
+  // built tree's paths. Outline renders the dashed drop slot for branches
+  // with no items, and inlines a slot on the items row for branches with
+  // items — both surfaces are pointer-hittable.
+  const dropTargets = useMemo<Record<string, string>>(() => {
+    const m: Record<string, string> = {};
+    for (const p of Object.keys(built)) {
+      m[p] = 'pb-slot-' + p.replace(/[^\w]/g, '_');
     }
-    return { '{0}': [...placed] };
-  }, [placed, goal]);
+    return m;
+  }, [built]);
+  const idToPath = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const [p, id] of Object.entries(dropTargets)) m[id] = p;
+    return m;
+  }, [dropTargets]);
 
-  const check = useCallback(
-    (next: string[]) => {
-      if (next.length !== expected.length) {
-        setFb(null);
-        return;
-      }
-      const ok = next.every((it, i) => it === expected[i]);
-      if (ok) {
+  const checkComplete = useCallback(
+    (next: Tree) => {
+      const normalized = stripSyntheticAncestors(next);
+      if (treeEqual(normalized, expected)) {
         setLocked(true);
         setFb({ kind: 'ok', text: labels.successFb });
         onCorrect();
-      } else {
+        return;
+      }
+      // Only nag about order if every input pill has been placed; otherwise
+      // a partial build shouldn't be flagged "wrong" while the user is still
+      // working.
+      const allPlaced = sourceItems.every((it) => {
+        for (const items of Object.values(next)) if (items.includes(it)) return true;
+        return false;
+      });
+      if (allPlaced) {
         setFb({ kind: 'bad', text: labels.orderFb });
+      } else {
+        setFb(null);
       }
     },
-    [expected, labels, onCorrect],
+    [expected, labels, onCorrect, sourceItems],
   );
+
+  // Drag-source provenance — mirrors NodeGraph BuildVariant. Pointerdown on
+  // an in-tree pill stashes its (path, index). On drop, the handler removes
+  // from the source branch first, then appends at the target.
+  const dragSrcRef = useRef<{ path: string; index: number } | null>(null);
 
   const handleDrop = useCallback(
     (hit: DragHit, item: string) => {
-      setZoneHot(false);
-      if (hit.hitClass !== ZONE_CLASS) return;
-      setPlaced((prev) => {
-        if (prev.includes(item)) return prev;
-        const next = [...prev, item];
-        queueMicrotask(() => check(next));
-        return next;
-      });
+      setHoverId(null);
+      setHoverClass(null);
+      const src = dragSrcRef.current;
+      dragSrcRef.current = null;
+
+      // Drop onto a branch — append (and remove from source branch if the
+      // pill was already in the tree).
+      if (hit.dropId) {
+        const path = idToPath[hit.dropId];
+        if (!path) return;
+        setBuilt((prev) => {
+          const next: Tree = {};
+          for (const [p, items] of Object.entries(prev)) next[p] = [...items];
+          if (src && next[src.path]) {
+            next[src.path] = next[src.path].filter((_, i) => i !== src.index);
+          }
+          next[path] = [...(next[path] || []), item];
+          queueMicrotask(() => checkComplete(next));
+          return next;
+        });
+        return;
+      }
+
+      // Drop onto the input outline area — return an in-tree pill to the
+      // input. Tray-side pills (no src) ignore this — they're already in
+      // the input.
+      if (src && hit.hitClass === INPUT_ZONE_CLASS) {
+        setBuilt((prev) => {
+          const next: Tree = {};
+          for (const [p, items] of Object.entries(prev)) next[p] = [...items];
+          if (next[src.path]) {
+            next[src.path] = next[src.path].filter((_, i) => i !== src.index);
+          }
+          queueMicrotask(() => checkComplete(next));
+          return next;
+        });
+      }
     },
-    [check],
+    [idToPath, checkComplete],
   );
 
   const drag = usePointerDrag({
-    zoneClasses: [ZONE_CLASS],
-    onHover: (hit) => setZoneHot(hit.hitClass === ZONE_CLASS),
+    zoneClasses: [INPUT_ZONE_CLASS],
+    onHover: (hit) => {
+      setHoverId(hit.dropId || null);
+      setHoverClass(hit.hitClass || null);
+    },
     onDrop: handleDrop,
   });
 
+  // Apply hover highlight to drop-target elements via direct DOM. ReactDOM
+  // doesn't re-render fast enough to follow the pointer smoothly.
   useEffect(() => {
     if (!cardRef.current) return;
-    const zone = cardRef.current.querySelector('.' + ZONE_CLASS);
-    if (zone) zone.classList.toggle('over', zoneHot);
-  }, [zoneHot]);
+    const all = cardRef.current.querySelectorAll<HTMLElement>('[data-drop-id]');
+    all.forEach((el) => {
+      el.classList.toggle('over', el.getAttribute('data-drop-id') === hoverId);
+    });
+    const zone = cardRef.current.querySelector<HTMLElement>('.' + INPUT_ZONE_CLASS);
+    if (zone) {
+      zone.classList.toggle('over', hoverClass === INPUT_ZONE_CLASS && !!dragSrcRef.current);
+    }
+  }, [hoverId, hoverClass]);
+
+  // Path-label edits (reorder / indent / delete via swipe) can also reach the
+  // expected tree on their own; revalidate after each tree mutation so success
+  // fires for those gestures too.
+  const onTreeChange = useCallback(
+    (next: Tree) => {
+      setBuilt(next);
+      queueMicrotask(() => checkComplete(next));
+    },
+    [checkComplete],
+  );
+
+  const onInputPillPointerDown = (e: React.PointerEvent<HTMLElement>, item: string) => {
+    if (locked) return;
+    dragSrcRef.current = null;
+    drag.onPointerDown(e, item);
+  };
+
+  const onTreePillPointerDown = (
+    e: React.PointerEvent<HTMLElement>,
+    item: string,
+    path: string,
+    index: number,
+  ) => {
+    if (locked) return;
+    dragSrcRef.current = { path, index };
+    drag.onPointerDown(e, item);
+  };
 
   return (
     <div ref={cardRef}>
       {prompt && <div className={s.prompt} dangerouslySetInnerHTML={{ __html: prompt }} />}
       <div className={s.sectionLabel}>Input (drag from here)</div>
+      <div className={INPUT_ZONE_CLASS}>
+        <Outline
+          tree={inputTrayTree}
+          pillProps={(_path, item) =>
+            locked
+              ? {}
+              : {
+                  className: 'gh-pill drag',
+                  onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+                    onInputPillPointerDown(e, item),
+                  onPointerMove: drag.onPointerMove,
+                  onPointerUp: drag.onPointerUp,
+                  onPointerCancel: drag.onPointerCancel,
+                }
+          }
+        />
+      </div>
+      <div className={s.arrowDown}>↓</div>
+      <div className={s.sectionLabel}>{labels.sectionLabel}</div>
       <Outline
-        tree={trayTree}
-        pillProps={(_path, item) =>
-          locked || !tray.includes(item)
+        tree={built}
+        dropTargets={dropTargets}
+        pillProps={(path, item, index) =>
+          locked
             ? {}
             : {
                 className: 'gh-pill drag',
-                onPointerDown: (e: React.PointerEvent<HTMLElement>) => drag.onPointerDown(e, item),
+                'data-drop-id': dropTargets[path],
+                'data-drop-path': path,
+                'data-no-swipe': true,
+                onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+                  onTreePillPointerDown(e, item, path, index),
                 onPointerMove: drag.onPointerMove,
                 onPointerUp: drag.onPointerUp,
                 onPointerCancel: drag.onPointerCancel,
               }
         }
+        interactive={
+          locked
+            ? undefined
+            : {
+                onTreeChange,
+                allowAddBranch: true,
+                allowDelete: true,
+                allowReorder: true,
+              }
+        }
       />
-      <div className={s.arrowDown}>↓</div>
-      <div className={s.sectionLabel}>{labels.out}</div>
-      {placed.length === 0 ? (
-        <div
-          className="gh-outline compact"
-          style={{ color: 'var(--color-text-tertiary)', fontStyle: 'italic', fontSize: 12 }}
-        >
-          (no items yet)
-        </div>
-      ) : (
-        <Outline tree={builtTree} />
-      )}
-      <div className={s.newZone + ' ' + ZONE_CLASS}>{labels.zone}</div>
       {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </div>

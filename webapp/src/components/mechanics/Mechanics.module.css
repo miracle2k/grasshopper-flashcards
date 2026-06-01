@@ -126,21 +126,19 @@
 .checkBtn:active:not(:disabled) { transform: scale(0.97); }
 .checkBtn:disabled { opacity: 0.5; cursor: default; }
 
-.newZone {
-  border: 1px dashed var(--color-border-primary);
-  border-radius: var(--border-radius-md);
-  padding: 14px 12px;
-  text-align: center;
-  color: var(--color-text-tertiary);
-  font-size: 12px;
-  font-style: italic;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
-  touch-action: none;
-}
-.newZone.over {
+/* Tint applied to the input outline when an in-tree pill is dragged back
+   over it — signals "release here to return this pill to the input". The
+   global `.gh-input-zone` class is set imperatively by PlaceBuild on the
+   wrapper around the input Outline; the `.over` modifier toggles on/off
+   from a pointer-move hover hit-test. The selector is `:global` because
+   `gh-input-zone` is matched by usePointerDrag's class-based hit detector
+   (which has no CSS-module hash). */
+:global(.gh-input-zone.over) {
   background: var(--color-background-info);
-  color: var(--color-text-info);
-  border-color: var(--color-text-info);
+  border-radius: var(--border-radius-md);
+  outline: 1px dashed var(--color-text-info);
+  outline-offset: 2px;
+  transition: background 120ms ease;
 }
 
 .arrowDown {
