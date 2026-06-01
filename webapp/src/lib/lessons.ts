@@ -58,7 +58,7 @@ export const LESSONS: Lesson[] = [
     topic: 'graft',
     mechanic: 'multiple-choice',
     title: 'What graft does',
-    prompt: "A 3-item list was grafted. How many branches are in the result? (Don't count the parent folder.)",
+    prompt: "A list was grafted, producing the tree below. How many branches are in the result? (Don't count the parent folder.)",
     tree: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
     choices: [
       { label: '1', ok: false, fb: 'Graft makes more branches, not fewer.' },
@@ -260,7 +260,7 @@ export const LESSONS: Lesson[] = [
     topic: 'matching',
     mechanic: 'multiple-choice',
     title: 'Matching: 1 ↔ 3',
-    prompt: 'A node takes one point and three radii to make 3 circles. How many circles come out?',
+    prompt: 'A node takes points and radii to make circles. With one point and three radii on the inputs, how many circles come out?',
     leftTree: { '{0}': ['pt'] },
     rightTree: { '{0}': ['r1', 'r2', 'r3'] },
     choices: [
