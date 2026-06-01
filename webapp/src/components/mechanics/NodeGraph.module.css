@@ -1,14 +1,17 @@
 /* Stage: the tiny Grasshopper canvas. Vertical stack at every viewport because
    the panel is the focal point and a vertical reading order ("source → op →
    result") matches both the prompt sentence and the mobile-first constraint.
-   The SVG wire layer sits behind the nodes via an absolute overlay. */
+   Children are *not* stretched — source hugs the left, panel hugs the right,
+   op sits centred — so the wires form a gentle diagonal noodle rather than a
+   straight vertical run. The SVG wire layer sits behind the nodes via an
+   absolute overlay. */
 .stage {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 18px;
-  padding: 14px 6px 16px;
+  padding: 14px 10px 16px;
   background:
     radial-gradient(circle at 12px 12px, var(--color-border-tertiary) 1px, transparent 1.4px)
       0 0 / 22px 22px,
@@ -43,10 +46,21 @@
   border: 1px solid var(--color-border-primary);
   border-radius: 10px;
   box-shadow: 0 1px 0 rgba(20, 18, 12, 0.04);
-  margin: 0 4px;
 }
-.nodeFrame { align-self: stretch; }
-.panelFrame { align-self: center; min-width: 140px; }
+/* Source hugs the left, auto-sized to its tree's natural width but capped so
+   a wide tree doesn't claim the whole canvas. width: max-content asks the
+   browser to size to the widest unwrapped line inside (the longest outline
+   row), respecting our max-width cap. */
+.nodeFrame {
+  align-self: flex-start;
+  width: max-content;
+  max-width: 78%;
+}
+/* Panel hugs the right with a sensible minimum so the readout has room. */
+.panelFrame {
+  align-self: flex-end;
+  min-width: 140px;
+}
 
 .nodeHeader {
   position: relative;
@@ -199,4 +213,5 @@
    widen the panel slightly so the success digit has more breathing room. */
 @media (min-width: 561px) {
   .panelFrame { min-width: 180px; }
+  .nodeFrame { max-width: 70%; }
 }
