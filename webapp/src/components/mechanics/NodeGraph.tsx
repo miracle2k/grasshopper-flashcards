@@ -4,14 +4,13 @@ import ms from './Mechanics.module.css';
 import type {
   NodeGraphConfig,
   NodeGraphMode,
-  NodeGraphOp,
   PinModifier,
   Tree,
   TreeOption,
 } from '../../types';
 import { NODES } from '../../lib/nodes';
 import { treeEqual } from '../../lib/tree';
-import { shuffle } from '../../lib/inputGens';
+import { NODE_GRAPH_OPS, correctFb } from '../../lib/nodeGraphOps';
 import Outline from '../Outline';
 import { Feedback, type FeedbackState } from './Feedback';
 import { usePointerDrag, type DragHit } from '../../lib/usePointerDrag';
@@ -21,20 +20,10 @@ type Props = {
   input: Tree;
   graph: NodeGraphConfig;
   mode: NodeGraphMode;
-  /** Pick mode only: override the generated candidate options. */
+  /** Pick mode only: override the registry-generated candidate options. */
   treeOptions?: TreeOption[];
   hint?: string;
   onCorrect: () => void;
-};
-
-/** Human-readable op labels for the canvas. */
-const OP_LABEL: Record<NodeGraphOp, { full: string; abbr: string }> = {
-  'list-length': { full: 'List Length', abbr: 'L' },
-  flatten: { full: 'Flatten', abbr: 'F' },
-  graft: { full: 'Graft', abbr: 'G' },
-  simplify: { full: 'Simplify', abbr: 'S' },
-  reverse: { full: 'Reverse', abbr: 'R' },
-  sort: { full: 'Sort', abbr: '↕' },
 };
 
 /** Apply a pin modifier (or no-op if null). */
@@ -44,28 +33,10 @@ function applyPinMod(tree: Tree, mod: PinModifier): Tree {
   return NODES.graft(tree);
 }
 
-/** Resolve an op key into the actual tree → tree fn. */
-function opFn(op: NodeGraphOp): (t: Tree) => Tree {
-  switch (op) {
-    case 'list-length':
-      return NODES.listLength;
-    case 'flatten':
-      return NODES.flatten;
-    case 'graft':
-      return NODES.graft;
-    case 'simplify':
-      return NODES.simplify;
-    case 'reverse':
-      return NODES.reverse;
-    case 'sort':
-      return NODES.sort;
-  }
-}
-
-/** Apply graph: inputMod → op → outputMod. */
+/** Apply graph: inputMod → op → outputMod, dispatching the op via the registry. */
 function computeOutput(input: Tree, graph: NodeGraphConfig): Tree {
   const preInput = applyPinMod(input, graph.inputMod ?? null);
-  const opOut = opFn(graph.op)(preInput);
+  const opOut = NODE_GRAPH_OPS[graph.op].transform(preInput);
   return applyPinMod(opOut, graph.outputMod ?? null);
 }
 
@@ -175,7 +146,7 @@ function Canvas({ input, graph, panel }: CanvasProps) {
     };
   }, [input, graph, panel]);
 
-  const label = OP_LABEL[graph.op];
+  const label = NODE_GRAPH_OPS[graph.op].label;
 
   return (
     <div ref={stageRef} className={s.stage}>
@@ -272,9 +243,10 @@ function PickVariant({ input, graph, expected, options, hint, onCorrect }: PickP
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [locked, setLocked] = useState(false);
 
-  // Generate distractor trees. The naive-but-wrong total-count tree is always
-  // included so the per-branch rule is reinforced; other distractors are mild
-  // off-by-one variants and the unchanged input.
+  // Distractors come from the per-op module (lib/nodeGraphOps/*). The lesson
+  // can fully override by supplying `treeOptions` on its definition — useful
+  // when a composition is the lesson's teaching point and the op's defaults
+  // wouldn't capture it.
   const candidates = useMemo<TreeOption[]>(() => {
     if (options && options.length) return options;
     return buildPickOptions(input, graph, expected);
@@ -333,83 +305,30 @@ function PickVariant({ input, graph, expected, options, hint, onCorrect }: PickP
 }
 
 /**
- * Build a set of 4 candidate trees for the pick mode. Always includes:
- *  - the correct expected output
- *  - the "single total" tree ({0}: [N]) — the most common wrong intuition,
- *    teaches that List Length acts per-branch not on the whole tree
- *  - the input unchanged
- *  - an off-by-one variant per branch
- * Duplicates and trees structurally equal to `expected` are filtered out.
+ * Build candidate trees for pick mode by dispatching distractor generation to
+ * the per-op module. The mechanic handles the cross-op concerns (de-dup, cap,
+ * correct-option prefix, shuffle) so each op's library only has to think
+ * about pedagogically interesting wrong answers.
  */
 function buildPickOptions(input: Tree, graph: NodeGraphConfig, expected: Tree): TreeOption[] {
-  const correct: TreeOption = {
-    tree: expected,
-    ok: true,
-    fb: 'Right. List Length runs once per branch, emitting a single-item branch with that branch\'s count.',
-  };
-  const distractors: TreeOption[] = [];
+  const correct: TreeOption = { tree: expected, ok: true, fb: correctFb(graph) };
+  const raw = NODE_GRAPH_OPS[graph.op].genDistractors(input, graph, expected);
+  // De-dup distractors against the correct answer AND against each other.
   const seen: Tree[] = [expected];
-  const pushIfNew = (t: Tree, fb: string) => {
-    if (seen.some((s) => treeEqual(s, t))) return;
-    seen.push(t);
-    distractors.push({ tree: t, ok: false, fb });
-  };
-
-  // 1) Naive "single total" — what you'd get if you mentally flattened first.
-  if (graph.op === 'list-length' && !graph.inputMod) {
-    const total = Object.values(input).reduce((s, b) => s + b.length, 0);
-    pushIfNew(
-      { '{0}': [String(total)] },
-      'That\'s the total across every branch — the answer you\'d get if you flattened the input first. List Length without a flatten counts each branch separately.',
-    );
-  } else if (graph.op === 'list-length' && graph.inputMod === 'flatten') {
-    // For the flattened variant the per-branch tree is now the distractor
-    // — it's what you'd get without the flatten on the input pin.
-    const perBranch: Tree = {};
-    for (const [p, items] of Object.entries(input)) perBranch[p] = [String(items.length)];
-    pushIfNew(
-      perBranch,
-      'That\'s the per-branch count — what List Length would emit without the flatten on its input pin. The pin\'s F mark collapses the tree first.',
-    );
+  const trimmed: TreeOption[] = [];
+  for (const opt of raw) {
+    if (seen.some((s) => treeEqual(s, opt.tree))) continue;
+    seen.push(opt.tree);
+    trimmed.push(opt);
+    if (trimmed.length >= 3) break; // cap at 3 distractors → 4 total buttons
   }
-
-  // 2) Input unchanged.
-  pushIfNew(
-    input,
-    'That\'s the input unchanged — the op didn\'t fire. The node has to transform something.',
-  );
-
-  // 3) Off-by-one per branch.
-  if (graph.op === 'list-length') {
-    const offBy: Tree = {};
-    let any = false;
-    if (graph.inputMod === 'flatten') {
-      const total = Object.values(input).reduce((s, b) => s + b.length, 0);
-      offBy['{0}'] = [String(Math.max(0, total - 1))];
-      any = total > 0;
-    } else {
-      for (const [p, items] of Object.entries(input)) {
-        const n = Math.max(0, items.length - 1);
-        offBy[p] = [String(n)];
-        if (items.length > 0) any = true;
-      }
-    }
-    if (any) pushIfNew(offBy, 'Each count is one short — recount each branch.');
+  // Final shuffle so the correct answer isn't always in the same slot.
+  const out = [correct, ...trimmed];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
   }
-
-  // 4) Filler: branch count packed into {0}, useful when the per-branch trees
-  //    are too uniform. Only used if we still need a 4th distinct option.
-  if (distractors.length < 3) {
-    const bCount = Object.keys(input).length;
-    pushIfNew(
-      { '{0}': [String(bCount)] },
-      'That\'s the branch count packed into a single-branch tree — List Length doesn\'t collapse the structure.',
-    );
-  }
-
-  // Cap at 3 distractors so we have 4 buttons total.
-  const trimmed = distractors.slice(0, 3);
-  return shuffle([correct, ...trimmed]);
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
