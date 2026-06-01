@@ -1,6 +1,6 @@
 import type { GeneratedPayload, Lesson, Tree } from '../types';
 import { NODES } from './nodes';
-import { inputGens, randAlpha, randInt, shuffle } from './inputGens';
+import { inputGens, randInt, shuffle } from './inputGens';
 import { genChooseNode, genPredict } from './generators';
 
 /**
