@@ -516,8 +516,10 @@ export const LESSONS: Lesson[] = [
     mechanic: 'node-graph',
     graph: { op: 'cullEven' },
     mode: 'pick',
-    title: 'Cull alternates (dynamic)',
-    prompt: 'Cull with pattern true,false runs on this list. Pick the output.',
+    // "(dynamic)" was a dev marker — the generator below already makes the
+    // input vary; learners don't need to see the implementation detail.
+    title: 'Cull alternates',
+    prompt: 'Cull with pattern <code>true,false</code> runs on this list. Pick the output.',
     hint: 'true keeps, false drops — pattern repeats. Indices 0, 2, 4… are kept.',
     generate: () => {
       // NodeGraph computes pick-mode options from the cullEven op module.
@@ -538,13 +540,24 @@ export const LESSONS: Lesson[] = [
         mechanic: 'node-graph',
         graph: { op: 'cullEven' },
         mode: 'pick',
-        prompt: 'Cull with pattern true,false runs on this list. Pick the output.',
+        prompt: 'Cull with pattern <code>true,false</code> runs on this list. Pick the output.',
+      },
+      {
+        // Build mode uses the canonical interactive Outline. The user
+        // constructs the culled output by dragging items from the input
+        // and dropping them into the output branch. Lets a learner who
+        // can recognise the pattern PROVE it by producing the result.
+        label: 'Build the result',
+        mechanic: 'node-graph',
+        graph: { op: 'cullEven' },
+        mode: 'build',
+        prompt: 'Cull with pattern <code>true,false</code> runs on this list. Build the output: drop the items that survive.',
       },
       {
         label: 'Tap survivors',
         mechanic: 'tap-items',
         prompt:
-          'Cull with pattern true,false runs on this list. Tap each item that survives, then press Check.',
+          'Cull with pattern <code>true,false</code> runs on this list. Tap each item that survives, then press Check.',
         hint: 'Even indices start at 0 — the first item always survives.',
       },
     ],
