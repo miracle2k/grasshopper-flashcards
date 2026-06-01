@@ -80,7 +80,11 @@
   white-space: nowrap;
 }
 .btn:active { transform: scale(0.97); }
-.btn:hover { background: var(--color-background-secondary); }
+.btn:hover:not(:disabled) { background: var(--color-background-secondary); }
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .btnPrimary {
   background: var(--color-background-info);
   color: var(--color-text-info);

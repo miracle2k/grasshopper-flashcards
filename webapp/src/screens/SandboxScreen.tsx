@@ -60,6 +60,9 @@ function randomTree(): Tree {
 
 export default function SandboxScreen() {
   const [tree, setTree] = useState<Tree>(() => JSON.parse(JSON.stringify(START)));
+  // Undo stack: every state-changing action pushes the prior tree.
+  // Reset clears the stack so undo can't time-travel across a reset boundary.
+  const [history, setHistory] = useState<Tree[]>([]);
   const treeBoxRef = useRef<HTMLDivElement>(null);
   // captured-before-render rect map; consumed by the layout effect below
   const pendingRectsRef = useRef<RectMap | null>(null);
@@ -74,28 +77,34 @@ export default function SandboxScreen() {
     runFlip(box, rects);
   });
 
-  const applyOp = (op: Op) => {
+  // Common path for any state-changing op: capture rects, push current tree
+  // onto history, run the producer to get the next tree.
+  const mutate = (producer: (t: Tree) => Tree) => {
     if (!treeBoxRef.current) return;
     pendingRectsRef.current = captureRects(treeBoxRef.current);
-    setTree((t) => op.apply(t));
+    setHistory((h) => [...h, tree]);
+    setTree(producer);
   };
+
+  const applyOp = (op: Op) => mutate(op.apply);
 
   const reset = () => {
     if (!treeBoxRef.current) return;
     pendingRectsRef.current = captureRects(treeBoxRef.current);
+    setHistory([]);
     setTree(JSON.parse(JSON.stringify(START)));
   };
 
-  const randomize = () => {
-    if (!treeBoxRef.current) return;
-    pendingRectsRef.current = captureRects(treeBoxRef.current);
-    setTree(randomTree());
-  };
+  const randomize = () => mutate(() => randomTree());
 
-  const addGroupOp = () => {
-    if (!treeBoxRef.current) return;
+  const addGroupOp = () => mutate((t) => addGroup(t));
+
+  const undo = () => {
+    if (history.length === 0 || !treeBoxRef.current) return;
     pendingRectsRef.current = captureRects(treeBoxRef.current);
-    setTree((t) => addGroup(t));
+    const previous = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setTree(previous);
   };
 
   return (
@@ -110,9 +119,16 @@ export default function SandboxScreen() {
             {op.label}
           </button>
         ))}
-        {/* data-insertion / reset row */}
+        {/* data-insertion / undo / reset row */}
         <button className={s.btn + ' ' + s.btnSecondary} onClick={addGroupOp}>
           + Group
+        </button>
+        <button
+          className={s.btn + ' ' + s.btnSecondary}
+          onClick={undo}
+          disabled={history.length === 0}
+        >
+          ↶ Undo
         </button>
         <button className={s.btn + ' ' + s.btnPrimary} onClick={randomize}>
           🎲 Random
