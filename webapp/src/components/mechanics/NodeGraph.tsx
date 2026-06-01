@@ -3,6 +3,7 @@ import s from './NodeGraph.module.css';
 import ms from './Mechanics.module.css';
 import type {
   NodeGraphConfig,
+  NodeGraphInput,
   NodeGraphMode,
   PinModifier,
   Tree,
@@ -17,7 +18,10 @@ import { usePointerDrag, type DragHit } from '../../lib/usePointerDrag';
 
 type Props = {
   prompt?: string;
-  input: Tree;
+  /** Single-input shape (legacy). For multi-input graphs supply `inputTrees`. */
+  input?: Tree;
+  /** Multi-input shape — one tree per declared input pin in graph.inputs order. */
+  inputTrees?: Tree[];
   graph: NodeGraphConfig;
   mode: NodeGraphMode;
   /** Pick mode only: override the registry-generated candidate options. */
@@ -52,42 +56,75 @@ const GRAFT_GLYPH = (
   </svg>
 );
 
-/** Apply graph: inputMod → op → outputMod, dispatching the op via the registry. */
-function computeOutput(input: Tree, graph: NodeGraphConfig): Tree {
-  const preInput = applyPinMod(input, graph.inputMod ?? null);
-  const opOut = NODE_GRAPH_OPS[graph.op].transform(preInput);
+/**
+ * Resolve graph + per-source input data into a uniform multi-input view.
+ * Single-input configs collapse to a 1-element array with a synthetic
+ * "input" pin definition so the render path can be generic.
+ */
+function resolveInputs(
+  graph: NodeGraphConfig,
+  input: Tree | undefined,
+  inputTrees: Tree[] | undefined,
+): { trees: Tree[]; pins: NodeGraphInput[] } {
+  if (graph.inputs) {
+    // Multi-input shape: trees come from inputTrees in declared order.
+    // Pad short arrays with {} so a misconfigured lesson still renders.
+    const trees = (inputTrees ?? []).slice();
+    while (trees.length < graph.inputs.length) trees.push({});
+    return { trees, pins: graph.inputs };
+  }
+  // Single-input shape: synthesize a single unlabelled pin carrying any
+  // `inputMod` the legacy config supplied.
+  const tree = input ?? {};
+  return {
+    trees: [tree],
+    pins: [{ label: 'input', pinMod: graph.inputMod ?? null }],
+  };
+}
+
+/** Apply graph: per-input pin mods → op (N inputs) → outputMod, via registry. */
+function computeOutput(trees: Tree[], pins: NodeGraphInput[], graph: NodeGraphConfig): Tree {
+  const preInputs = trees.map((t, i) => applyPinMod(t, pins[i]?.pinMod ?? null));
+  const opOut = NODE_GRAPH_OPS[graph.op].transform(preInputs);
   return applyPinMod(opOut, graph.outputMod ?? null);
 }
 
 /**
- * Renders a tiny Grasshopper-style canvas: a Source node containing the input
- * outline, wired to an operator node (e.g. List Length), wired to a Panel that
- * reveals the resulting tree once solved. Wires are hand-drawn SVG paths whose
- * control points are nudged a few pixels each render so the stroke reads
- * pencil-on-paper rather than vector-perfect.
+ * Renders a tiny Grasshopper-style canvas: N Source nodes (stacked vertically
+ * on the left) feeding an operator node (e.g. List Length, Circle, Move),
+ * wired to a Panel that reveals the resulting tree once solved. Wires are
+ * hand-drawn SVG paths whose control points are nudged a few pixels each
+ * render so the stroke reads pencil-on-paper rather than vector-perfect.
  *
- * Flatten/Graft are not separate nodes — when the graph config sets
- * `inputMod` or `outputMod`, a small modifier glyph is rendered at the
- * relevant pin to match real Grasshopper's pin-level toggles.
+ * Flatten/Graft are not separate nodes — when the graph config sets a pin
+ * modifier (`inputMod` / per-input `pinMod` / `outputMod`) a small modifier
+ * glyph is rendered at the relevant pin to match real Grasshopper's pin-
+ * level toggles.
  */
 export default function NodeGraph({
   prompt,
   input,
+  inputTrees,
   graph,
   mode,
   treeOptions,
   hint,
   onCorrect,
 }: Props) {
+  const { trees, pins } = useMemo(
+    () => resolveInputs(graph, input, inputTrees),
+    [graph, input, inputTrees],
+  );
   // The "expected output" — what the panel should show once solved.
-  const expected = useMemo(() => computeOutput(input, graph), [input, graph]);
+  const expected = useMemo(() => computeOutput(trees, pins, graph), [trees, pins, graph]);
 
   return (
     <>
       {prompt && <div className={ms.prompt} dangerouslySetInnerHTML={{ __html: prompt }} />}
       {mode === 'build' ? (
         <BuildVariant
-          input={input}
+          trees={trees}
+          pins={pins}
           graph={graph}
           expected={expected}
           hint={hint}
@@ -95,7 +132,8 @@ export default function NodeGraph({
         />
       ) : (
         <PickVariant
-          input={input}
+          trees={trees}
+          pins={pins}
           graph={graph}
           expected={expected}
           options={treeOptions}
@@ -108,29 +146,31 @@ export default function NodeGraph({
 }
 
 /* ------------------------------------------------------------------ */
-/* Shared canvas (Source → Op → Panel)                                 */
+/* Shared canvas (Sources → Op → Panel)                                */
 /* ------------------------------------------------------------------ */
 
 type CanvasProps = {
-  input: Tree;
+  trees: Tree[];
+  pins: NodeGraphInput[];
   graph: NodeGraphConfig;
   /** What to render inside the panel body. */
   panel: React.ReactNode;
 };
 
-function Canvas({ input, graph, panel }: CanvasProps) {
+function Canvas({ trees, pins, graph, panel }: CanvasProps) {
   // Live wire endpoints, computed from the rendered DOM so the SVG paths
   // stay pinned to the actual pin dots no matter how the outline grows.
   const stageRef = useRef<HTMLDivElement>(null);
-  const srcOutRef = useRef<HTMLSpanElement>(null);
-  const opInRef = useRef<HTMLSpanElement>(null);
+  // Per-input refs: source-out pin + op-in pin, indexed by position.
+  const srcOutRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const opInRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const opOutRef = useRef<HTMLSpanElement>(null);
   const panelInRef = useRef<HTMLSpanElement>(null);
-  const [geom, setGeom] = useState<{ w: number; h: number; wire1: string; wire2: string }>({
+  const [geom, setGeom] = useState<{ w: number; h: number; inputWires: string[]; outputWire: string }>({
     w: 0,
     h: 0,
-    wire1: '',
-    wire2: '',
+    inputWires: [],
+    outputWire: '',
   });
 
   useLayoutEffect(() => {
@@ -143,17 +183,17 @@ function Canvas({ input, graph, panel }: CanvasProps) {
         const r = el.getBoundingClientRect();
         return { x: r.left - sb.left + r.width / 2, y: r.top - sb.top + r.height / 2 };
       };
-      const a = pinCenter(srcOutRef.current);
-      const b = pinCenter(opInRef.current);
+      // Build one wire per input (source-out → op-in), in declared order.
+      const inputWires: string[] = [];
+      for (let i = 0; i < trees.length; i++) {
+        const a = pinCenter(srcOutRefs.current[i]);
+        const b = pinCenter(opInRefs.current[i]);
+        if (a && b) inputWires.push(handDrawnPath(a, b));
+      }
       const c = pinCenter(opOutRef.current);
       const d = pinCenter(panelInRef.current);
-      if (!a || !b || !c || !d) return;
-      setGeom({
-        w: sb.width,
-        h: sb.height,
-        wire1: handDrawnPath(a, b),
-        wire2: handDrawnPath(c, d),
-      });
+      const outputWire = c && d ? handDrawnPath(c, d) : '';
+      setGeom({ w: sb.width, h: sb.height, inputWires, outputWire });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -163,9 +203,10 @@ function Canvas({ input, graph, panel }: CanvasProps) {
       ro.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [input, graph, panel]);
+  }, [trees, pins, graph, panel]);
 
   const label = NODE_GRAPH_OPS[graph.op].label;
+  const isMulti = trees.length > 1;
 
   return (
     <div ref={stageRef} className={s.stage}>
@@ -176,30 +217,55 @@ function Canvas({ input, graph, panel }: CanvasProps) {
         viewBox={`0 0 ${geom.w || 1} ${geom.h || 1}`}
         aria-hidden="true"
       >
-        {geom.wire1 && <path d={geom.wire1} className={s.wire} fill="none" />}
-        {geom.wire2 && <path d={geom.wire2} className={s.wire} fill="none" />}
+        {geom.inputWires.map((d, i) => (
+          <path key={'in-' + i} d={d} className={s.wire} fill="none" />
+        ))}
+        {geom.outputWire && <path d={geom.outputWire} className={s.wire} fill="none" />}
       </svg>
 
-      {/* Source node */}
-      <div className={s.node + ' ' + s.nodeFrame}>
-        <div className={s.nodeHeader}>
-          <span className={s.nodeLabel}>Source</span>
-          <span className={s.pin + ' ' + s.pinOut} ref={srcOutRef} aria-hidden="true" />
+      {/* Source node(s) — single-input renders one frame with the legacy
+          "Source" header; multi-input renders one frame per declared pin
+          with the pin label as the header so the data flow is self-
+          describing on the canvas. */}
+      {trees.map((tree, i) => (
+        <div key={'src-' + i} className={s.node + ' ' + s.nodeFrame}>
+          <div className={s.nodeHeader}>
+            <span className={s.nodeLabel}>{isMulti ? pins[i]?.label ?? 'input' : 'Source'}</span>
+            <span
+              className={s.pin + ' ' + s.pinOut}
+              ref={(el) => { srcOutRefs.current[i] = el; }}
+              aria-hidden="true"
+            />
+          </div>
+          <div className={s.nodeBody}>
+            <Outline tree={tree} compact flush />
+          </div>
         </div>
-        <div className={s.nodeBody}>
-          <Outline tree={input} compact flush />
-        </div>
-      </div>
+      ))}
 
       {/* Operator node. The op pill carries the full name plus, when a
           pin modifier is set, a small Grasshopper-style icon inside the
-          pill at the appropriate end (left side for inputMod, right for
-          outputMod). The plain 1-letter abbreviation (the old "L" badge)
-          is gone — it added noise without adding signal. */}
+          pill at the appropriate end (left side for input mods, right for
+          outputMod). For multi-input ops we stack N input pin dots on
+          the left edge of the pill, each one anchored to a different y
+          via inline positioning so the wires fan in cleanly. */}
       <div className={s.opWrap}>
-        <span className={s.pin + ' ' + s.pinIn} ref={opInRef} aria-hidden="true" />
+        {trees.map((_, i) => {
+          // Distribute pins along the pill's vertical extent.
+          const top = isMulti ? `${((i + 1) / (trees.length + 1)) * 100}%` : '50%';
+          return (
+            <span
+              key={'opin-' + i}
+              className={s.pin + ' ' + s.pinIn + (isMulti ? ' ' + s.pinInMulti : '')}
+              style={isMulti ? { top } : undefined}
+              ref={(el) => { opInRefs.current[i] = el; }}
+              aria-hidden="true"
+            />
+          );
+        })}
         <div className={s.op}>
-          {graph.inputMod && <PinModBadge mod={graph.inputMod} side="in" />}
+          {/* Legacy single-input `inputMod` rendered inline like before. */}
+          {!isMulti && graph.inputMod && <PinModBadge mod={graph.inputMod} side="in" />}
           <span className={s.opLabel}>{label.full}</span>
           {graph.outputMod && <PinModBadge mod={graph.outputMod} side="out" />}
         </div>
@@ -253,7 +319,8 @@ function PinModBadge({ mod, side }: { mod: PinModifier; side: 'in' | 'out' }) {
 /* ------------------------------------------------------------------ */
 
 type PickProps = {
-  input: Tree;
+  trees: Tree[];
+  pins: NodeGraphInput[];
   graph: NodeGraphConfig;
   expected: Tree;
   options?: TreeOption[];
@@ -261,7 +328,7 @@ type PickProps = {
   onCorrect: () => void;
 };
 
-function PickVariant({ input, graph, expected, options, hint, onCorrect }: PickProps) {
+function PickVariant({ trees, pins, graph, expected, options, hint, onCorrect }: PickProps) {
   const [fb, setFb] = useState<FeedbackState>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [locked, setLocked] = useState(false);
@@ -272,8 +339,8 @@ function PickVariant({ input, graph, expected, options, hint, onCorrect }: PickP
   // wouldn't capture it.
   const candidates = useMemo<TreeOption[]>(() => {
     if (options && options.length) return options;
-    return buildPickOptions(input, graph, expected);
-  }, [input, graph, expected, options]);
+    return buildPickOptions(trees, graph, expected);
+  }, [trees, graph, expected, options]);
 
   const handle = (opt: TreeOption, i: number) => {
     if (locked || picked.has(i)) return;
@@ -302,7 +369,7 @@ function PickVariant({ input, graph, expected, options, hint, onCorrect }: PickP
 
   return (
     <>
-      <Canvas input={input} graph={graph} panel={panelBody} />
+      <Canvas trees={trees} pins={pins} graph={graph} panel={panelBody} />
       <div className={s.sectionLabel}>Pick the output tree</div>
       <div className={s.optionGrid}>
         {candidates.map((opt, i) => {
@@ -337,9 +404,9 @@ function PickVariant({ input, graph, expected, options, hint, onCorrect }: PickP
  * correct-option prefix, shuffle) so each op's library only has to think
  * about pedagogically interesting wrong answers.
  */
-function buildPickOptions(input: Tree, graph: NodeGraphConfig, expected: Tree): TreeOption[] {
+function buildPickOptions(trees: Tree[], graph: NodeGraphConfig, expected: Tree): TreeOption[] {
   const correct: TreeOption = { tree: expected, ok: true, fb: correctFb(graph) };
-  const raw = NODE_GRAPH_OPS[graph.op].genDistractors(input, graph, expected);
+  const raw = NODE_GRAPH_OPS[graph.op].genDistractors(trees, graph, expected);
   // De-dup distractors against the correct answer AND against each other.
   const seen: Tree[] = [expected];
   const trimmed: TreeOption[] = [];
@@ -363,7 +430,8 @@ function buildPickOptions(input: Tree, graph: NodeGraphConfig, expected: Tree): 
 /* ------------------------------------------------------------------ */
 
 type BuildProps = {
-  input: Tree;
+  trees: Tree[];
+  pins: NodeGraphInput[];
   graph: NodeGraphConfig;
   expected: Tree;
   hint?: string;
@@ -390,8 +458,13 @@ type BuildProps = {
  *
  * Validation: every state change runs `treeEqual` against the expected
  * output. On match the panel locks and `onCorrect` fires.
+ *
+ * Build mode is only authored for single-input ops today; multi-input
+ * lessons all use pick mode. The build UI consumes `trees[0]` for tray
+ * derivation, which matches the legacy single-input path.
  */
-function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
+function BuildVariant({ trees, pins, graph, expected, hint, onCorrect }: BuildProps) {
+  const input = trees[0] ?? {};
   // Tray contents: depends on the op's domain.
   //  - List Length emits numeric counts → show a number palette {0..N}.
   //  - Reverse / Flatten / Trim / Cull etc. emit the SAME items the input
@@ -628,7 +701,7 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
 
   return (
     <div ref={cardRef}>
-      <Canvas input={input} graph={graph} panel={panelBody} />
+      <Canvas trees={trees} pins={pins} graph={graph} panel={panelBody} />
       <div className={s.sectionLabel}>
         {isNumericOp
           ? 'Shape the tree, then drop counts into each branch'

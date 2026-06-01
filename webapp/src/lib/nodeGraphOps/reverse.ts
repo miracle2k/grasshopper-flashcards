@@ -9,7 +9,7 @@
  *   - input-unchanged as a final fallback
  */
 
-import type { NodeGraphOpModule } from './types';
+import type { SingleInputOpModule } from './types';
 import type { Tree, TreeOption } from '../../types';
 import { NODES } from '../nodes';
 import { shuffle } from '../inputGens';
@@ -81,7 +81,7 @@ const FB = {
     "That's the input unchanged. Reverse always changes order (unless the sequence is a palindrome).",
 };
 
-export const reverseOp: NodeGraphOpModule = {
+export const reverseOp: SingleInputOpModule = {
   label: { full: 'Reverse', abbr: 'R' },
   transform: NODES.reverse,
   genDistractors: (input, _graph, expected) => {

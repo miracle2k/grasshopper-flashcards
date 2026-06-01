@@ -124,3 +124,45 @@ export const NODES = {
 } as const;
 
 export type NodeOps = typeof NODES;
+
+/**
+ * Grasshopper-style pairing across N input trees.
+ *
+ * Branch-matching: the wider branch count wins; shorter sides repeat their
+ * last branch to make up the difference. Within each output branch, item-
+ * matching applies the same longest-wins rule on item counts — the shorter
+ * side's last item repeats to pair with every item on the wider side.
+ *
+ * Returns COUNTS only — domain ops (Circle, Move, …) translate those counts
+ * into whatever labelled output items make sense for their semantics. Pure
+ * data shape, no domain knowledge.
+ *
+ * Examples:
+ *   pairMatch([{ '{0}': ['pt'] }, { '{0}': ['r1','r2','r3'] }])
+ *     → { branchCount: 1, perBranchCounts: [3] }
+ *   pairMatch([{ '{0}':['a1','a2'], '{1}':['b1'] }, { '{0}': ['v'] }])
+ *     → { branchCount: 2, perBranchCounts: [2, 1] }
+ */
+export function pairMatch(inputs: Tree[]): {
+  branchCount: number;
+  perBranchCounts: number[];
+} {
+  if (inputs.length === 0) return { branchCount: 0, perBranchCounts: [] };
+  // Per-input ordered list of branches; each branch is its item array.
+  const perInputBranches = inputs.map((t) => Object.values(t));
+  const branchCount = Math.max(...perInputBranches.map((b) => b.length));
+  if (branchCount === 0) return { branchCount: 0, perBranchCounts: [] };
+  const perBranchCounts: number[] = [];
+  for (let bi = 0; bi < branchCount; bi++) {
+    // For each input, pick its bi-th branch OR repeat its last branch if it
+    // ran out. Then item-count = longest across those branches.
+    let maxItems = 0;
+    for (const branches of perInputBranches) {
+      if (branches.length === 0) continue;
+      const branch = bi < branches.length ? branches[bi] : branches[branches.length - 1];
+      if (branch.length > maxItems) maxItems = branch.length;
+    }
+    perBranchCounts.push(maxItems);
+  }
+  return { branchCount, perBranchCounts };
+}

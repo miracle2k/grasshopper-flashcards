@@ -12,7 +12,7 @@
  *     when input has a shared leading digit
  */
 
-import type { NodeGraphOpModule } from './types';
+import type { SingleInputOpModule } from './types';
 import type { Tree, TreeOption } from '../../types';
 import { NODES } from '../nodes';
 import { shuffle } from '../inputGens';
@@ -89,7 +89,7 @@ const FB = {
     "That trimmed the FRONT digit, like Simplify. Trim removes the LAST digit of each path.",
 };
 
-export const trimOp: NodeGraphOpModule = {
+export const trimOp: SingleInputOpModule = {
   label: { full: 'Trim', abbr: 'T' },
   transform: (tree) => NODES.trim(tree),
   genDistractors: (input, _graph, expected) => {

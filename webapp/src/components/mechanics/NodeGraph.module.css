@@ -142,6 +142,17 @@
   top: 50%;
   transform: translateY(-50%);
 }
+/* Multi-input variant: the renderer supplies an inline `top` per pin
+   (e.g. 33%, 66% for two pins) distributing the dots along the pill's
+   left edge. The inherited `translateY(-50%)` from `.opWrap .pinIn`
+   centres each pin on its computed y so wires terminate dead-on the
+   dot's centre. Op gets some extra vertical breathing room so stacked
+   pins don't crowd the label. */
+.opWrap .pinInMulti ~ .op,
+.opWrap:has(.pinInMulti) .op {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
 
 .op {
   display: inline-flex;

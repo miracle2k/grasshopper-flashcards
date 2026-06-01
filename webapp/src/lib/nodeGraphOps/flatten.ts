@@ -12,7 +12,7 @@
  *   - input-unchanged as a last-resort fallback
  */
 
-import type { NodeGraphOpModule } from './types';
+import type { SingleInputOpModule } from './types';
 import type { Tree, TreeOption } from '../../types';
 import { NODES } from '../nodes';
 import { shuffle } from '../inputGens';
@@ -74,7 +74,7 @@ const FB = {
     "That's the input unchanged. Flatten always collapses to a single branch.",
 };
 
-export const flattenOp: NodeGraphOpModule = {
+export const flattenOp: SingleInputOpModule = {
   label: { full: 'Flatten', abbr: 'F' },
   transform: NODES.flatten,
   genDistractors: (input, _graph, expected) => {

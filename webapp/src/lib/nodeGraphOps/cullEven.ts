@@ -12,7 +12,7 @@
  *     with List Length
  */
 
-import type { NodeGraphOpModule } from './types';
+import type { SingleInputOpModule } from './types';
 import type { Tree, TreeOption } from '../../types';
 import { NODES } from '../nodes';
 import { shuffle } from '../inputGens';
@@ -68,7 +68,7 @@ const FB = {
     "Right structure, wrong content — those are the SURVIVOR counts (List Length on the cull result). Cull keeps the items themselves, not their count.",
 };
 
-export const cullEvenOp: NodeGraphOpModule = {
+export const cullEvenOp: SingleInputOpModule = {
   label: { full: 'Cull', abbr: 'C' },
   transform: NODES.cullEven,
   genDistractors: (input, _graph, expected) => {

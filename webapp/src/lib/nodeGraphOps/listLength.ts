@@ -13,7 +13,7 @@
  * pedagogically interesting — see comments inline.
  */
 
-import type { NodeGraphOpModule } from './types';
+import type { SingleInputOpModule } from './types';
 import type { Tree, TreeOption } from '../../types';
 import { NODES } from '../nodes';
 import { shuffle } from '../inputGens';
@@ -114,7 +114,7 @@ const FB = {
   offByOne: 'Each count is one short — recount each branch.',
 };
 
-export const listLengthOp: NodeGraphOpModule = {
+export const listLengthOp: SingleInputOpModule = {
   label: { full: 'List Length', abbr: 'L' },
   transform,
   genDistractors: (input, graph, expected) => {

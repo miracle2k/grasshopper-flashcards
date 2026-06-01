@@ -39,7 +39,9 @@ export type NodeGraphOp =
   | 'reverse'
   | 'sort'
   | 'trim'
-  | 'cullEven';
+  | 'cullEven'
+  | 'circle'
+  | 'move';
 
 export type NodeGraphMode = 'pick' | 'build';
 
@@ -52,17 +54,45 @@ export type NodeGraphMode = 'pick' | 'build';
 export type PinModifier = 'flatten' | 'graft' | null;
 
 /**
- * Per-node graph configuration. For now every lesson's graph is a single
- * operator node (Source → Op → Panel), but the shape leaves room for
- * multi-node chains (e.g. Loft) later.
+ * One labelled input pin on a multi-input op (e.g. Circle takes a "point"
+ * pin and a "radii" pin). The label is surfaced as the source-node title
+ * on the canvas so the data flow is self-describing.
  */
-export type NodeGraphConfig = {
-  op: NodeGraphOp;
-  /** Transform applied to the data flowing INTO the op node's input pin. */
-  inputMod?: PinModifier;
-  /** Transform applied to the data flowing OUT of the op node's output pin. */
-  outputMod?: PinModifier;
+export type NodeGraphInput = {
+  /** Pin label — "point", "radii", "shapes", "vectors", … */
+  label: string;
+  /** Optional pin-level modifier (flatten/graft) on THIS input pin. */
+  pinMod?: PinModifier;
 };
+
+/**
+ * Per-node graph configuration. Two shapes:
+ *   - Single-input (legacy): one implicit source feeds the op via one pin
+ *     with optional `inputMod`. This is what every existing op uses.
+ *   - Multi-input: `inputs` declares N labelled pins. The lesson supplies
+ *     one tree per pin via `inputTrees`. Matching-rule ops (Circle, Move)
+ *     and any future signature with several inputs use this shape.
+ *
+ * Single-node graphs only for now; the shape leaves room for multi-node
+ * chains (e.g. Loft → Bake) later without another breaking change.
+ */
+export type NodeGraphConfig =
+  | {
+      op: NodeGraphOp;
+      /** Transform applied to the data flowing INTO the op node's input pin. */
+      inputMod?: PinModifier;
+      /** Transform applied to the data flowing OUT of the op node's output pin. */
+      outputMod?: PinModifier;
+      inputs?: undefined;
+    }
+  | {
+      op: NodeGraphOp;
+      /** Declared input pins, in order. Source nodes render top-to-bottom in this order. */
+      inputs: NodeGraphInput[];
+      /** Transform applied to the data flowing OUT of the op node's output pin. */
+      outputMod?: PinModifier;
+      inputMod?: undefined;
+    };
 
 export type Choice = {
   label: string;
@@ -118,6 +148,9 @@ export type GeneratedPayload = Partial<{
   // Distractors are computed by the mechanic, not the generator, but a
   // lesson is free to override via this field if it wants bespoke options.
   treeOptions: TreeOption[];
+  // node-graph multi-input: one tree per declared input pin, in declared
+  // order. The single-input shape continues to use `input` / `tree`.
+  inputTrees: Tree[];
   // Generators can return a reveal hint too — useful when the transform
   // applied varies with generator config (e.g. variant-driven).
   reveal: RevealHint;
@@ -162,6 +195,10 @@ export type Lesson = {
   mode?: NodeGraphMode;
   /** Candidate output trees for node-graph 'pick' mode (optional override). */
   treeOptions?: TreeOption[];
+  /** Multi-input variant: one tree per declared input pin, in declared
+   *  order (matches graph.inputs order). The single-input variant keeps
+   *  using `input` / `tree`. */
+  inputTrees?: Tree[];
 
   /** Optional reveal-on-resolve hint. PredictOutput / MultipleChoice
    *  consume this to animate the input morphing into the expected output
