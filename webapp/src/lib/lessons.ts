@@ -19,9 +19,14 @@ export const LESSONS: Lesson[] = [
     tier: 2,
     topic: 'one-drawer',
     title: 'Reverse a list',
-    mechanic: 'predict-output',
-    reveal: { transform: 'reverse' },
+    mechanic: 'node-graph',
+    graph: { op: 'reverse' },
+    mode: 'pick',
+    prompt: 'Reverse runs on this list. Pick the output.',
     input: { '{0}': ['a', 'b', 'c', 'd'] },
+    // Static defaults preserved as the DEFAULT input-mode example; NodeGraph's
+    // per-op module computes the distractors when generate() supplies a random
+    // input.
     options: [
       { tree: { '{0}': ['d', 'c', 'b', 'a'] }, ok: true, fb: 'Yes — items flipped end-to-end, same branch.' },
       {
@@ -31,29 +36,21 @@ export const LESSONS: Lesson[] = [
       },
       { tree: { '{0}': ['a', 'b', 'c', 'd'] }, ok: false, fb: 'Reverse always changes order (unless it was a palindrome).' },
     ],
-    generate: genPredict({
-      inputGen: () => inputGens.flatList(3, 5),
-      transform: (input) => NODES.reverse(input),
-      correctFb: (input) => `Right. Reverse flips the ${input['{0}'].length} items end-to-end in the same branch.`,
-      distractorFns: [
-        (input) => ({ tree: NODES.graft(input), fb: "That's a graft — splits one branch into many." }),
-        (input) => {
-          const items = input['{0}'];
-          const shifted = [items[items.length - 1], ...items.slice(0, -1)];
-          return {
-            tree: { '{0}': shifted },
-            fb: "That's a shift, not a reverse — only the last item moved to the front. Reverse flips the whole sequence end-to-end.",
-          };
-        },
-      ],
-    }),
+    generate: () => ({ input: inputGens.flatList(3, 5) }),
     variants: [
-      { label: 'Pick the result', mechanic: 'predict-output', prompt: 'Reverse runs on this list. Pick the output.' },
+      {
+        label: 'Pick the result',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse' },
+        mode: 'pick',
+        prompt: 'Reverse runs on this list. Pick the output.',
+      },
       {
         label: 'Build the reverse',
-        mechanic: 'place-build',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse' },
+        mode: 'build',
         prompt: 'Reverse runs on this list. Build the output: drop items into the output branch, last input first.',
-        goal: 'reverse',
         hint: 'Reverse keeps one branch. The first item to drop is the LAST item in the input.',
       },
     ],
@@ -181,8 +178,10 @@ export const LESSONS: Lesson[] = [
     tier: 2,
     topic: 'flatten',
     title: 'Flatten across branches',
-    mechanic: 'predict-output',
-    reveal: { transform: 'flatten' },
+    mechanic: 'node-graph',
+    graph: { op: 'flatten' },
+    mode: 'pick',
+    prompt: 'Flatten runs. Pick the output.',
     input: { '{0;0}': ['a', 'b'], '{0;1}': ['c'], '{1;0}': ['d'] },
     options: [
       { tree: { '{0}': ['a', 'b', 'c', 'd'] }, ok: true, fb: 'Right. All items, in order, on one branch.' },
@@ -194,35 +193,23 @@ export const LESSONS: Lesson[] = [
       { tree: { '{0;0}': ['a', 'b', 'c', 'd'] }, ok: false, fb: 'Flatten lifts back to {0} — no inner depth survives.' },
     ],
     variants: [
-      { label: 'Pick the result', mechanic: 'predict-output', prompt: 'Flatten runs. Pick the output.' },
+      {
+        label: 'Pick the result',
+        mechanic: 'node-graph',
+        graph: { op: 'flatten' },
+        mode: 'pick',
+        prompt: 'Flatten runs. Pick the output.',
+      },
       {
         label: 'Build the flatten',
-        mechanic: 'place-build',
+        mechanic: 'node-graph',
+        graph: { op: 'flatten' },
+        mode: 'build',
         prompt: 'Flatten runs. Build the output: drop every item into the single output branch in branch order.',
-        goal: 'flatten',
         hint: 'Walk the input branches top-to-bottom; within each branch, take items in order.',
       },
     ],
-    generate: genPredict({
-      inputGen: () => inputGens.nestedMulti(),
-      transform: (input) => NODES.flatten(input),
-      correctFb: (_input, correct) =>
-        `Right. All ${correct['{0}'].length} items, in branch order, on one branch.`,
-      distractorFns: [
-        (_input, correct) => {
-          const items = correct['{0}'];
-          const mid = Math.max(1, Math.floor(items.length / 2));
-          return {
-            tree: { '{0}': items.slice(0, mid), '{1}': items.slice(mid) },
-            fb: "Flatten doesn't split items between branches; it gathers them all into one.",
-          };
-        },
-        (_input, correct) => ({
-          tree: { '{0;0}': [...correct['{0}']] },
-          fb: 'Flatten lifts back to {0} — no inner depth survives.',
-        }),
-      ],
-    }),
+    generate: () => ({ input: inputGens.nestedMulti() }),
   },
   {
     id: 'L14',
@@ -367,9 +354,10 @@ export const LESSONS: Lesson[] = [
     id: 'L21',
     tier: 3,
     topic: 'paths',
-    mechanic: 'predict-output',
+    mechanic: 'node-graph',
+    graph: { op: 'trim' },
+    mode: 'pick',
     title: 'Trim by one',
-    reveal: { transform: 'trim' },
     prompt: 'Trim (1) runs — it removes the last digit from each path. Pick the output.',
     input: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
     options: [
@@ -377,22 +365,7 @@ export const LESSONS: Lesson[] = [
       { tree: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] }, ok: false, fb: 'Trim modifies the paths.' },
       { tree: { '{}': ['a', 'b', 'c'] }, ok: false, fb: "Trim leaves at least one digit; it doesn't produce empty paths." },
     ],
-    generate: genPredict({
-      inputGen: () => inputGens.graftedList(3, 5),
-      transform: (input) => NODES.trim(input),
-      correctFb: (_input, correct) =>
-        `Right. Every {0;n} collapses to {0}; items concatenate in order (${correct['{0}'].length} total).`,
-      distractorFns: [
-        (input) => ({
-          tree: Object.fromEntries(Object.entries(input).map(([k, v]) => [k, [...v]])),
-          fb: "Trim modifies the paths — the input doesn't stay as-is.",
-        }),
-        (_input, correct) => ({
-          tree: { '{}': [...correct['{0}']] },
-          fb: "Trim leaves at least one digit; it doesn't produce empty paths.",
-        }),
-      ],
-    }),
+    generate: () => ({ input: inputGens.graftedList(3, 5) }),
   },
 
   // ---------- DEBUG ----------
@@ -539,37 +512,31 @@ export const LESSONS: Lesson[] = [
     id: 'L33',
     tier: 2,
     topic: 'one-drawer',
-    mechanic: 'predict-output',
+    mechanic: 'node-graph',
+    graph: { op: 'cullEven' },
+    mode: 'pick',
     title: 'Cull alternates (dynamic)',
-    reveal: { transform: 'cullEven' },
     prompt: 'Cull with pattern true,false runs on this list. Pick the output.',
     hint: 'true keeps, false drops — pattern repeats. Indices 0, 2, 4… are kept.',
     generate: () => {
+      // NodeGraph computes pick-mode options from the cullEven op module.
+      // TapItems needs `correctIndices` and `input`; we surface both so either
+      // variant's mechanic finds what it needs after the merge in LessonCard.
       const alphabet = 'abcdefghijklmn'.split('');
       const len = 4 + Math.floor(Math.random() * 4);
       const items = alphabet.slice(0, len);
       const input = { '{0}': items };
-      const correct = { '{0}': items.filter((_, i) => i % 2 === 0) };
-      const odd = { '{0}': items.filter((_, i) => i % 2 === 1) };
-      const unchanged = { '{0}': items };
-      const opts = [
-        { tree: correct, ok: true, fb: `Right. Indices 0, 2, 4… survive: ${correct['{0}'].join(', ')}.` },
-        { tree: odd, ok: false, fb: 'That would be keeping odd indices (1, 3, 5…).' },
-        { tree: unchanged, ok: false, fb: 'Cull removes items; the output branch is shorter than the input.' },
-      ];
-      for (let i = opts.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [opts[i], opts[j]] = [opts[j], opts[i]];
-      }
       const correctIndices: Record<string, number[]> = {
         '{0}': items.map((_, i) => i).filter((i) => i % 2 === 0),
       };
-      return { input, options: opts, correctIndices };
+      return { input, correctIndices };
     },
     variants: [
       {
         label: 'Pick the result',
-        mechanic: 'predict-output',
+        mechanic: 'node-graph',
+        graph: { op: 'cullEven' },
+        mode: 'pick',
         prompt: 'Cull with pattern true,false runs on this list. Pick the output.',
       },
       {

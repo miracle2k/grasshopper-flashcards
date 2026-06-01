@@ -1,0 +1,117 @@
+/**
+ * Reverse op module — flips items end-to-end within each branch.
+ *
+ * Distractors target the common misconceptions:
+ *   - "Reverse splits the list" (confusing it with graft)
+ *   - "Reverse just shifts" (only the last item moved to the front)
+ *   - "Reverse flips the BRANCH order" (right shape, wrong axis — only
+ *     interesting when there's more than one branch)
+ *   - input-unchanged as a final fallback
+ */
+
+import type { NodeGraphOpModule } from './types';
+import type { Tree, TreeOption } from '../../types';
+import { NODES } from '../nodes';
+import { shuffle } from '../inputGens';
+
+/** Structural tree equality (paths + ordered items). */
+function treeEqual(a: Tree, b: Tree): boolean {
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  if (ak.length !== bk.length) return false;
+  for (const k of ak) {
+    if (!(k in b)) return false;
+    const av = a[k], bv = b[k];
+    if (av.length !== bv.length) return false;
+    for (let i = 0; i < av.length; i++) if (av[i] !== bv[i]) return false;
+  }
+  return true;
+}
+
+/** Shift each branch's items by one (last → front). A learner who confuses
+ *  reverse with shift picks this. */
+function shiftLastToFront(input: Tree): Tree | null {
+  const out: Tree = {};
+  let anyChanged = false;
+  for (const [path, items] of Object.entries(input)) {
+    if (items.length < 2) {
+      out[path] = [...items];
+      continue;
+    }
+    out[path] = [items[items.length - 1], ...items.slice(0, -1)];
+    anyChanged = true;
+  }
+  return anyChanged ? out : null;
+}
+
+/** Reverse the BRANCH order (keys flipped) while keeping items intact.
+ *  Right-shape misconception: "I reversed something — but I reversed the
+ *  wrong axis." Only emit when the branch order actually differs. */
+function reverseBranchOrder(input: Tree): Tree | null {
+  const entries = Object.entries(input);
+  if (entries.length < 2) return null;
+  const out: Tree = {};
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const [path, items] = entries[i];
+    out[path] = [...items];
+  }
+  // Skip if reversing keys is identical (e.g. only one branch effectively).
+  const keysA = Object.keys(input);
+  const keysB = Object.keys(out);
+  if (keysA.every((k, i) => k === keysB[i])) return null;
+  return out;
+}
+
+/** Each branch grafted: items at {p} become items at {p;0}, {p;1}, ...
+ *  (existing L04 distractor: "that's a graft, splits one into many"). */
+function graftDistractor(input: Tree): Tree {
+  return NODES.graft(input);
+}
+
+const FB = {
+  correct:
+    'Right. Reverse flips items end-to-end within each branch — the count and the path stay the same.',
+  graft:
+    "That's a graft — splits one branch into many. Reverse keeps the branch structure intact.",
+  shift:
+    "That's a shift — only the last item moved to the front. Reverse flips the whole sequence end-to-end.",
+  branchOrder:
+    "Reversed shape, wrong axis — that's the branch order flipped, not the items within each branch. Reverse acts inside each branch.",
+  inputUnchanged:
+    "That's the input unchanged. Reverse always changes order (unless the sequence is a palindrome).",
+};
+
+export const reverseOp: NodeGraphOpModule = {
+  label: { full: 'Reverse', abbr: 'R' },
+  transform: NODES.reverse,
+  genDistractors: (input, _graph, expected) => {
+    const out: TreeOption[] = [];
+    const seen: Tree[] = [expected];
+    const push = (tree: Tree | null, fb: string) => {
+      if (!tree) return;
+      if (seen.some((s) => treeEqual(s, tree))) return;
+      seen.push(tree);
+      out.push({ tree, ok: false, fb });
+    };
+
+    // Strongest misconception: confusing reverse with graft. Always offered.
+    push(graftDistractor(input), FB.graft);
+
+    // Shift confusion — only one item moved. Strong if items.length >= 2.
+    push(shiftLastToFront(input), FB.shift);
+
+    // Branch-order flip — meaningful only with multiple branches that have
+    // a distinguishable order.
+    push(reverseBranchOrder(input), FB.branchOrder);
+
+    // Input unchanged — final fallback when all richer distractors collide
+    // (e.g. a palindromic single-item-per-branch input).
+    if (out.length < 2) push(input, FB.inputUnchanged);
+
+    return shuffle(out);
+  },
+};
+
+export function reverseCorrectFb(): string {
+  return FB.correct;
+}

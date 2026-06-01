@@ -31,7 +31,15 @@ export type NodeOpName =
  * keeps the data shape JSON-friendly; the mechanic component resolves them
  * via a small lookup table.
  */
-export type NodeGraphOp = 'list-length' | 'flatten' | 'graft' | 'simplify' | 'reverse' | 'sort';
+export type NodeGraphOp =
+  | 'list-length'
+  | 'flatten'
+  | 'graft'
+  | 'simplify'
+  | 'reverse'
+  | 'sort'
+  | 'trim'
+  | 'cullEven';
 
 export type NodeGraphMode = 'pick' | 'build';
 

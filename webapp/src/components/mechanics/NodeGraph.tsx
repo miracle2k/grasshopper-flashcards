@@ -9,7 +9,7 @@ import type {
   TreeOption,
 } from '../../types';
 import { NODES } from '../../lib/nodes';
-import { treeEqual } from '../../lib/tree';
+import { stripSyntheticAncestors, treeEqual } from '../../lib/tree';
 import { NODE_GRAPH_OPS, correctFb } from '../../lib/nodeGraphOps';
 import Outline from '../Outline';
 import { Feedback, type FeedbackState } from './Feedback';
@@ -392,11 +392,25 @@ type BuildProps = {
  * output. On match the panel locks and `onCorrect` fires.
  */
 function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
-  // Tray bounds: cover at minimum {0..3}, expand if the expected tree
-  // contains larger counts. We keep this tidy rather than always rendering
-  // {0..9} so the palette stays readable at narrow viewports.
+  // Tray contents: depends on the op's domain.
+  //  - List Length emits numeric counts → show a number palette {0..N}.
+  //  - Reverse / Flatten / Trim / Cull etc. emit the SAME items the input
+  //    held → show those items (the union of every item across the input
+  //    branches, in input order, de-duplicated).
+  // We detect "numeric op" by inspecting whether every item in the expected
+  // tree parses as a number. The palette is then rendered from the union
+  // of input items (or 0..N for the numeric case).
+  const isNumericOp = useMemo(() => {
+    for (const items of Object.values(expected)) {
+      for (const it of items) {
+        if (Number.isNaN(Number(it))) return false;
+      }
+    }
+    return true;
+  }, [expected]);
   const expectedMaxCount = useMemo(() => {
     let m = 0;
+    if (!isNumericOp) return m;
     for (const items of Object.values(expected)) {
       for (const it of items) {
         const n = Number(it);
@@ -404,13 +418,27 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
       }
     }
     return m;
-  }, [expected]);
-  const tray = useMemo(() => {
-    const top = Math.max(3, expectedMaxCount + 1);
-    const nums: number[] = [];
-    for (let i = 0; i <= top; i++) nums.push(i);
-    return nums;
-  }, [expectedMaxCount]);
+  }, [expected, isNumericOp]);
+  const tray = useMemo<string[]>(() => {
+    if (isNumericOp) {
+      const top = Math.max(3, expectedMaxCount + 1);
+      const nums: string[] = [];
+      for (let i = 0; i <= top; i++) nums.push(String(i));
+      return nums;
+    }
+    // Item-domain tray: every item from the input, in input order, de-duped.
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const items of Object.values(input)) {
+      for (const it of items) {
+        if (!seen.has(it)) {
+          seen.add(it);
+          out.push(it);
+        }
+      }
+    }
+    return out;
+  }, [isNumericOp, expectedMaxCount, input]);
 
   // The user's evolving tree. Starts empty.
   const [built, setBuilt] = useState<Tree>({});
@@ -438,16 +466,18 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
 
   const checkComplete = useCallback(
     (next: Tree) => {
-      if (treeEqual(next, expected)) {
+      // Normalize against synthetic ancestor rows: the gesture editor can't
+      // always avoid leaving an empty `{0}` parent above demoted `{0;n}`
+      // siblings, so we strip those before structural equality (mirroring
+      // PlaceBuild's fix in commit 29b6e85).
+      const normalized = stripSyntheticAncestors(next);
+      if (treeEqual(normalized, expected)) {
         setLocked(true);
-        setFb({
-          kind: 'ok',
-          text: "Correct — List Length emits each branch's count, in place.",
-        });
+        setFb({ kind: 'ok', text: correctFb(graph) });
         onCorrect();
       }
     },
-    [expected, onCorrect],
+    [expected, graph, onCorrect],
   );
 
   // Drag source provenance: if `srcPath` is set, the dragged pill came from
@@ -537,22 +567,20 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
     // Path-label edits (reorder/indent/delete) can also yield the
     // expected tree; revalidate so success fires in those cases too.
     queueMicrotask(() => {
-      if (treeEqual(next, expected)) {
+      const normalized = stripSyntheticAncestors(next);
+      if (treeEqual(normalized, expected)) {
         setLocked(true);
-        setFb({
-          kind: 'ok',
-          text: "Correct — List Length emits each branch's count, in place.",
-        });
+        setFb({ kind: 'ok', text: correctFb(graph) });
         onCorrect();
       }
     });
-  }, [expected, onCorrect]);
+  }, [expected, graph, onCorrect]);
 
   // Tray pill: source = tray (no src ref set on pointerdown).
-  const onTrayPointerDown = (e: React.PointerEvent<HTMLElement>, n: number) => {
+  const onTrayPointerDown = (e: React.PointerEvent<HTMLElement>, item: string) => {
     if (locked) return;
     dragSrcRef.current = null;
-    drag.onPointerDown(e, String(n));
+    drag.onPointerDown(e, item);
   };
 
   // In-tree pill: source = its branch + index (so the drop handler can
@@ -602,19 +630,21 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
     <div ref={cardRef}>
       <Canvas input={input} graph={graph} panel={panelBody} />
       <div className={s.sectionLabel}>
-        Shape the tree, then drop counts into each branch
+        {isNumericOp
+          ? 'Shape the tree, then drop counts into each branch'
+          : 'Shape the tree, then drop items into each branch'}
       </div>
       <div className={s.numTray + ' gh-tray'}>
-        {tray.map((n) => (
+        {tray.map((it) => (
           <span
-            key={n}
+            key={it}
             className={'gh-pill drag ' + s.numPill}
-            onPointerDown={(e: React.PointerEvent<HTMLElement>) => onTrayPointerDown(e, n)}
+            onPointerDown={(e: React.PointerEvent<HTMLElement>) => onTrayPointerDown(e, it)}
             onPointerMove={drag.onPointerMove}
             onPointerUp={drag.onPointerUp}
             onPointerCancel={drag.onPointerCancel}
           >
-            {n}
+            {it}
           </span>
         ))}
       </div>
