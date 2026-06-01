@@ -402,8 +402,12 @@ export const LESSONS: Lesson[] = [
     topic: 'lists',
     mechanic: 'node-graph',
     title: 'List Length',
-    prompt:
-      'A <strong>List Length</strong> node counts items <em>per branch</em>. What tree does it emit?',
+    // The prompt deliberately does NOT mention per-branch behaviour — that's
+    // the rule the lesson is teaching. Saying it here would hand the user
+    // the answer. The variant label + pin-modifier glyph carry the framing
+    // ("with a flatten on the input pin" / "on the output pin"); the rest
+    // the user has to deduce from the source tree + the choices.
+    prompt: 'What tree does the <strong>List Length</strong> node emit?',
     // Default graph + mode — variants override.
     graph: { op: 'list-length' },
     mode: 'pick',
@@ -418,9 +422,14 @@ export const LESSONS: Lesson[] = [
       return { input };
     },
     variants: [
-      { label: 'List Length',            graph: { op: 'list-length' },                      mode: 'pick'  },
-      { label: 'List Length · build',    graph: { op: 'list-length' },                      mode: 'build' },
-      { label: 'Flattened input · pick', graph: { op: 'list-length', inputMod: 'flatten' }, mode: 'pick'  },
+      { label: 'List Length',             graph: { op: 'list-length' },                       mode: 'pick'  },
+      { label: 'List Length · build',     graph: { op: 'list-length' },                       mode: 'build' },
+      // Flatten applied to the INPUT pin: the tree gets collapsed before
+      // List Length counts it, so the panel shows a single-branch total.
+      { label: 'Flatten on input · pick', graph: { op: 'list-length', inputMod: 'flatten' },  mode: 'pick'  },
+      // Flatten applied to the OUTPUT pin: List Length still counts each
+      // branch, then the F gathers those counts into a single branch.
+      { label: 'Flatten on output · pick', graph: { op: 'list-length', outputMod: 'flatten' }, mode: 'pick' },
     ],
   },
   {
