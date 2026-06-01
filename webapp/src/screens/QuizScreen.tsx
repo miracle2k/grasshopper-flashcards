@@ -14,8 +14,17 @@ function nextDraw(prevId: string | null): { id: string; seed: number } {
   return { id: lesson.id, seed: Math.random() };
 }
 
+// DEV: pin a specific lesson to show first on load. Useful while iterating
+// on a particular card's design — set to a lesson ID, or null for random.
+const PINNED_FIRST: string | null = 'L26';
+
 export default function QuizScreen() {
-  const [draw, setDraw] = useState(() => nextDraw(null));
+  const [draw, setDraw] = useState(() => {
+    if (PINNED_FIRST && LESSONS.some((L) => L.id === PINNED_FIRST)) {
+      return { id: PINNED_FIRST, seed: Math.random() };
+    }
+    return nextDraw(null);
+  });
   const [solved, setSolved] = useState(false);
 
   const lesson = LESSONS.find((L) => L.id === draw.id)!;
