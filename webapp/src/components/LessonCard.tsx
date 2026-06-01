@@ -53,20 +53,10 @@ export default function LessonCard({ lesson, variantIndex, onCorrect }: Props) {
     return merged;
   }, [lesson, chosenVariant, generated]);
 
-  const tierClass =
-    eff.tier === 1 ? s.tagTier1 : eff.tier === 2 ? s.tagTier2 : s.tagTier3;
-
   return (
     <div className={s.card}>
       <div className={s.head}>
-        <div className={s.titleWrap}>
-          <span className={s.idTag}>{eff.id}</span>
-          <div className={s.title}>{eff.title}</div>
-        </div>
-        <div className={s.meta}>
-          <span className={s.tag + ' ' + tierClass}>T{eff.tier}</span>
-          <span className={s.tag}>{eff.topic}</span>
-        </div>
+        <div className={s.title}>{eff.title}</div>
       </div>
       {renderMechanic(eff, onCorrect)}
     </div>

@@ -56,32 +56,30 @@ export default function SandboxScreen() {
 
   return (
     <div className={s.wrap}>
-      <div className={s.card}>
-        <div className={s.treeBox} ref={treeBoxRef}>
-          <Outline tree={tree} />
-        </div>
-        <div className={s.controls}>
-          {OPS.map((op) => (
-            <button key={op.label} className={s.btn} onClick={() => applyOp(op)}>
-              {op.label}
-            </button>
-          ))}
-          <span className={s.sep} />
-          <button className={s.btn + ' ' + s.btnPrimary} onClick={reset}>
-            Reset
+      <div className={s.treeBox} ref={treeBoxRef}>
+        <Outline tree={tree} />
+      </div>
+      <div className={s.controls}>
+        {OPS.map((op) => (
+          <button key={op.label} className={s.btn} onClick={() => applyOp(op)}>
+            {op.label}
           </button>
-        </div>
-        <div className={s.history}>
-          {history.length === 0 ? (
-            <div className={s.empty}>no operations yet — tap a node above</div>
-          ) : (
-            history.map((h, i) => (
-              <div key={i} className={s.step}>
-                {i + 1}. {h}
-              </div>
-            ))
-          )}
-        </div>
+        ))}
+        <span className={s.sep} />
+        <button className={s.btn + ' ' + s.btnPrimary} onClick={reset}>
+          Reset
+        </button>
+      </div>
+      <div className={s.history}>
+        {history.length === 0 ? (
+          <div className={s.empty}>no operations yet — tap a node above</div>
+        ) : (
+          history.map((h, i) => (
+            <div key={i} className={s.step}>
+              {i + 1}. {h}
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

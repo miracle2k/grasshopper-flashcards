@@ -1,9 +1,15 @@
+/* No horizontal padding here — the LessonCard's own inner padding is the
+   single source of horizontal spacing, so we don't pay it twice. */
 .wrap {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 0 16px 24px;
+  padding: 4px 0 24px;
+  max-width: 560px;
+  margin: 0 auto;
+  width: 100%;
 }
+.nextRow, .skipRow { padding: 0 16px; }
 
 .nextRow {
   display: flex;
