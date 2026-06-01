@@ -416,16 +416,9 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
     const vert = Math.abs(drag.dy);
     const indentDelta = Math.trunc(drag.dx / INDENT_STEP);
 
-    // Drag-far-left as a delete shortcut: needs allowDelete AND a strong
-    // leftward intent (more than two indent steps and dominant horizontal).
-    if (
-      interactive.allowDelete &&
-      drag.dx < -INDENT_STEP * 2 &&
-      horiz > vert
-    ) {
-      interactive.onTreeChange(deleteAtPath(tree, drag.path));
-      return;
-    }
+    // (Removed: drag-far-left → delete. Too easy to delete by accident when
+    // promoting a deep branch all the way out. Delete is now exclusively the
+    // swipe-left-on-the-row-body gesture.)
 
     // Horizontal dominant → indent change.
     if (horiz > vert && Math.abs(indentDelta) >= 1) {

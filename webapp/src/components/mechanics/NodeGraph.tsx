@@ -256,7 +256,11 @@ function PickVariant({ input, graph, expected, options, hint, onCorrect }: PickP
     if (locked || picked.has(i)) return;
     if (opt.ok) {
       setLocked(true);
-      setPicked(new Set(candidates.map((_, idx) => idx)));
+      // Only record THIS pick — the previously-clicked-wrong options stay
+      // red (their `picked` flag was set when they were chosen), but the
+      // unselected wrong options stay neutral. Painting every wrong button
+      // red at success makes the correct pick read as ambiguous.
+      setPicked((p) => new Set(p).add(i));
       setFb({ kind: 'ok', text: opt.fb });
       onCorrect();
     } else {

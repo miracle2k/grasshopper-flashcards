@@ -18,6 +18,16 @@
   background: transparent;
 }
 
+/* The base .gh-outline sets overflow-x: auto for long-path scenarios in
+   read-only views. In interactive mode, the swipe-to-delete gesture slides
+   row content horizontally, which would otherwise expose the row's right
+   edge and trigger an unwanted horizontal scrollbar on the outline. We
+   clip overflow horizontally (clip, not hidden, so the vertical lift
+   shadow during a path drag still bleeds upward freely). */
+.interactive {
+  overflow-x: clip !important;
+}
+
 .row {
   /* This class gets added to every row in interactive mode so we have a
      module-scoped hook for the position+overflow rules that the global
