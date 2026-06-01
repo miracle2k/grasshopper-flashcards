@@ -344,7 +344,14 @@ function PickVariant({ trees, pins, graph, expected, options, hint, onCorrect }:
 
   const handle = (opt: TreeOption, i: number) => {
     if (locked || picked.has(i)) return;
-    if (opt.ok) {
+    // SEMANTIC check, not opt.ok flag — guards against the case where a
+    // distractor tree coincidentally matches `expected` and slipped past
+    // dedup (the matching ops in particular can synthesise distractor
+    // trees with the same structure as the correct output when inputAOnly
+    // == perBranchCount for a single-branch input). The flag was set at
+    // option-construction time; this check uses the live expected output.
+    const isCorrect = opt.ok && treeEqual(opt.tree, expected);
+    if (isCorrect) {
       setLocked(true);
       // Only record THIS pick — the previously-clicked-wrong options stay
       // red (their `picked` flag was set when they were chosen), but the

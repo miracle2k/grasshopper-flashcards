@@ -23,6 +23,7 @@
 import type { Tree, TreeOption, NodeGraphConfig } from '../../types';
 import type { NodeGraphOpModule } from './types';
 import { pairMatch } from '../nodes';
+import { treeEqual } from '../tree';
 import { shuffle } from '../inputGens';
 
 export type MatchingFeedback = {
@@ -101,7 +102,11 @@ function genMatchingDistractors(
   const push = (count: number, fb: string) => {
     if (count <= 0) return;
     const tree: Tree = { '{0}': spec.itemLabels(0, count) };
-    if (seen.some((s) => stringifyTree(s) === stringifyTree(tree))) return;
+    // Use treeEqual (same comparator the parent dedup + the handle-time
+    // semantic check use) so a distractor that happens to equal expected
+    // can never slip through and end up as a wrong-marked option with
+    // the correct tree.
+    if (seen.some((s) => treeEqual(s, tree))) return;
     seen.push(tree);
     out.push({ tree, ok: false, fb });
   };
@@ -112,13 +117,6 @@ function genMatchingDistractors(
   push(aTotal + bTotal, spec.fb.sumOf);
 
   return shuffle(out);
-}
-
-/** Canonical string form of a tree for dedup (paths in order + items). */
-function stringifyTree(t: Tree): string {
-  return Object.entries(t)
-    .map(([p, items]) => p + '=' + items.join(','))
-    .join('|');
 }
 
 /* ----------------------------- factory ------------------------------ */
