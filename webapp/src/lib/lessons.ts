@@ -447,7 +447,10 @@ export const LESSONS: Lesson[] = [
     topic: 'lists',
     mechanic: 'multiple-choice',
     title: 'Count the branches',
-    prompt: 'How many branches does this tree have? (A branch is a line that holds items — not a folder-only parent.)',
+    // No inline definition of "branch" — the distractor choices (folder count,
+    // total-lines-drawn) implicitly teach the distinction; restating it in the
+    // prompt was handing the user the answer.
+    prompt: 'How many branches does this tree have?',
     tree: { '{0;0}': ['a', 'b'], '{0;1}': ['c'], '{1;0}': ['d', 'e', 'f'] },
     choices: [
       { label: '1', ok: false, fb: 'There are multiple branches.' },
@@ -547,63 +550,44 @@ export const LESSONS: Lesson[] = [
     ],
   },
 
-  // ---------- MATCHING (compound) ----------
+  // ---------- MATCHING (compound — both inputs multi-branch multi-item) ----------
   {
     id: 'L34',
     tier: 2,
     topic: 'matching',
-    mechanic: 'multiple-choice',
-    title: 'Total pairs across branches',
-    prompt: 'Pair each item in the left tree with each item in the right tree, branch by branch. How many pairs total?',
-    leftTree: { '{0}': ['a1', 'a2'], '{1}': ['b1', 'b2', 'b3'] },
-    rightTree: { '{0}': ['x'], '{1}': ['y'] },
-    hint: 'Within a branch, the shorter side repeats to match the longer.',
-    choices: [
-      { label: '2', ok: false, fb: "You'd be counting branches, not pairs inside." },
-      { label: '5', ok: true, fb: 'Right. {0} gives 2 pairs, {1} gives 3 → total 5.' },
-      { label: '6', ok: false, fb: "Each branch matches independently — you don't multiply across branches." },
-      { label: '4', ok: false, fb: 'Branch {1} has 3 items on the left, all paired with the single right item.' },
+    mechanic: 'node-graph',
+    title: 'Pairing across multi-item branches',
+    // The previous version asked for a numeric "total pairs" answer with the
+    // operation explained in the prompt. Now uses the multi-input canvas
+    // (Move with shapes + vectors), and the user picks the output TREE — so
+    // misconceptions like "I multiplied within each branch" and "I flattened
+    // first" become visible candidate trees instead of abstract numbers.
+    prompt: 'A <strong>Move</strong> node takes shapes and vectors, one moved shape per pair. What does its output tree look like?',
+    graph: { op: 'move', inputs: [{ label: 'shapes' }, { label: 'vectors' }] },
+    mode: 'pick',
+    // DEFAULT example: 2 multi-item branches on EACH side — exercising both
+    // the branch-count matching rule AND the within-branch longest-wins rule.
+    inputTrees: [
+      { '{0}': ['shape-a1', 'shape-a2'], '{1}': ['shape-b1', 'shape-b2', 'shape-b3'] },
+      { '{0}': ['vec-x1', 'vec-x2'], '{1}': ['vec-y'] },
     ],
-    cols: 4,
+    hint: 'Per branch: the shorter side repeats to match the longer.',
     generate: () => {
+      // Multi-branch multi-item generation for both inputs. Forces
+      // per-branch longest-wins reasoning in both axes.
+      let idx = 0;
+      const branch = (n: number, prefix: string) => {
+        const out: string[] = [];
+        for (let i = 0; i < n; i++) out.push(`${prefix}${idx++}`);
+        return out;
+      };
       const L0 = randInt(1, 3);
       const L1 = randInt(1, 3);
       const R0 = randInt(1, 3);
       const R1 = randInt(1, 3);
-      // Generate distinct alpha pools per branch so the displayed trees look
-      // like real per-branch streams rather than reusing letters.
-      let idx = 0;
-      const left0 = randAlpha(L0, idx); idx += L0;
-      const left1 = randAlpha(L1, idx); idx += L1;
-      const right0 = randAlpha(R0, idx); idx += R0;
-      const right1 = randAlpha(R1, idx);
-      const leftTree: Tree = { '{0}': left0, '{1}': left1 };
-      const rightTree: Tree = { '{0}': right0, '{1}': right1 };
-      const correct = Math.max(L0, R0) + Math.max(L1, R1);
-      const distractorCandidates = [
-        { n: 2, fb: "That's the branch count, not the pair count." },
-        { n: Math.max(L0, R0) * Math.max(L1, R1), fb: 'You multiplied across branches. Matching pairs branch-by-branch — branches don’t compound.' },
-        { n: Math.max(L0, R0), fb: "That's only one branch's pairs. The total covers every branch." },
-        { n: Math.max(L0 + L1, R0 + R1), fb: 'That flattens then matches. The lesson is branch-by-branch matching.' },
-      ];
-      const seen = new Set<number>([correct]);
-      const distractors: { n: number; fb: string }[] = [];
-      for (const c of distractorCandidates) {
-        if (c.n > 0 && !seen.has(c.n)) {
-          seen.add(c.n);
-          distractors.push(c);
-        }
-        if (distractors.length === 3) break;
-      }
-      const choices = shuffle([
-        { label: String(correct), ok: true, fb: `Right. {0} gives ${Math.max(L0, R0)} pairs, {1} gives ${Math.max(L1, R1)} → total ${correct}.` },
-        ...distractors.map((d) => ({ label: String(d.n), ok: false, fb: d.fb })),
-      ]);
-      // leftTree/rightTree aren't on GeneratedPayload but LessonCard merges
-      // the generator output onto the lesson object as plain fields — the
-      // cast lets us surface the regenerated trees without widening the
-      // payload type.
-      return { leftTree, rightTree, choices } as unknown as GeneratedPayload;
+      const shapesTree: Tree = { '{0}': branch(L0, 'shape-'), '{1}': branch(L1, 'shape-') };
+      const vectorsTree: Tree = { '{0}': branch(R0, 'vec-'), '{1}': branch(R1, 'vec-') };
+      return { inputTrees: [shapesTree, vectorsTree] } as unknown as GeneratedPayload;
     },
   },
 
