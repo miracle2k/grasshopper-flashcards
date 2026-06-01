@@ -162,7 +162,7 @@ a { color: var(--color-text-info); }
   font-family: var(--font-mono);
   user-select: none;
   cursor: default;
-  transition: transform 760ms cubic-bezier(.2,.7,.2,1), opacity 400ms ease;
+  transition: transform 1500ms cubic-bezier(.2,.7,.2,1), opacity 800ms ease;
 }
 .gh-pill.drag { cursor: grab; touch-action: none; }
 .gh-pill.drag:active { cursor: grabbing; }
