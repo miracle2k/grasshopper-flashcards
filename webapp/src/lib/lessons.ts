@@ -1,6 +1,6 @@
-import type { Lesson } from '../types';
+import type { GeneratedPayload, Lesson, Tree } from '../types';
 import { NODES } from './nodes';
-import { inputGens, shuffle } from './inputGens';
+import { inputGens, randAlpha, randInt, shuffle } from './inputGens';
 import { genChooseNode, genPredict } from './generators';
 
 /**
@@ -63,17 +63,42 @@ export const LESSONS: Lesson[] = [
     id: 'L07',
     tier: 1,
     topic: 'graft',
-    mechanic: 'multiple-choice',
+    mechanic: 'predict-output',
     title: 'What graft does',
-    prompt: "A list was grafted, producing the tree below. How many branches are in the result? (Don't count the parent folder.)",
-    tree: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
-    choices: [
-      { label: '1', ok: false, fb: 'Graft makes more branches, not fewer.' },
-      { label: '2', ok: false, fb: 'Count the indented branches under {0} — the {0} row itself is just a folder.' },
-      { label: '3', ok: true, fb: 'Yes — every item got its own branch.' },
-      { label: '0', ok: false, fb: 'Items still exist; they just each got their own branch.' },
+    prompt: 'Graft runs on this list. Pick the output.',
+    input: { '{0}': ['a', 'b', 'c'] },
+    options: [
+      {
+        tree: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
+        ok: true,
+        fb: 'Right — graft gives each item its own new branch under {0}.',
+      },
+      {
+        tree: { '{0}': ['a', 'b', 'c'] },
+        ok: false,
+        fb: "That's the input. Graft adds a level of depth — items don't stay on the same branch.",
+      },
+      {
+        tree: { '{0;0}': ['a', 'b', 'c'] },
+        ok: false,
+        fb: 'Graft puts ONE item per new branch, not many items under a single deeper path.',
+      },
     ],
-    cols: 4,
+    generate: genPredict({
+      inputGen: () => inputGens.flatList(3, 5),
+      transform: (input) => NODES.graft(input),
+      correctFb: 'Right — graft gives each item its own new branch under {0}.',
+      distractorFns: [
+        (input) => ({
+          tree: { '{0}': [...input['{0}']] },
+          fb: "That's the input. Graft adds a level of depth — items don't stay on the same branch.",
+        }),
+        (input) => ({
+          tree: { '{0;0}': [...input['{0}']] },
+          fb: 'Graft puts ONE item per new branch, not many items under a single deeper path.',
+        }),
+      ],
+    }),
   },
   {
     id: 'L08',
@@ -86,21 +111,15 @@ export const LESSONS: Lesson[] = [
         label: 'Place into slots',
         mechanic: 'place-items',
         prompt:
-          'A Graft turns this 2-item branch into 2 single-item branches. Drag each item from the input into the branch where it lands.',
+          'Graft runs on this list. Drag each item into the branch where it lands after graft.',
         hint: 'Graft keeps order: the first item gets the first new path.',
-        input: { '{0}': ['x', 'y'] },
-        branches: [
-          { path: '{0;0}', expect: ['x'] },
-          { path: '{0;1}', expect: ['y'] },
-        ],
       },
       {
         label: 'Build the tree',
         mechanic: 'place-build',
         prompt:
-          'A Graft runs on this branch. Drop each item into the "new branch" zone — graft puts every item in its own fresh branch.',
+          'Graft runs on this list. Drop each item into the "new branch" zone.',
         hint: 'Order matters: drop items in the same order they appear in the input.',
-        input: { '{0}': ['x', 'y'] },
         goal: 'graft',
       },
     ],
@@ -110,8 +129,14 @@ export const LESSONS: Lesson[] = [
       { path: '{0;1}', expect: ['y'] },
     ],
     prompt:
-      'A Graft turns this 2-item branch into 2 single-item branches. Drag each item from the input into the branch where it lands.',
+      'Graft runs on this list. Drag each item into the branch where it lands after graft.',
     hint: 'Graft keeps order: the first item gets the first new path.',
+    generate: () => {
+      const input = inputGens.flatList(2, 4);
+      const grafted = NODES.graft(input);
+      const branches = Object.entries(grafted).map(([path, expect]) => ({ path, expect }));
+      return { input, branches, goal: 'graft' as const };
+    },
   },
   {
     id: 'L10',
@@ -568,6 +593,46 @@ export const LESSONS: Lesson[] = [
       { label: '4', ok: false, fb: 'Branch {1} has 3 items on the left, all paired with the single right item.' },
     ],
     cols: 4,
+    generate: () => {
+      const L0 = randInt(1, 3);
+      const L1 = randInt(1, 3);
+      const R0 = randInt(1, 3);
+      const R1 = randInt(1, 3);
+      // Generate distinct alpha pools per branch so the displayed trees look
+      // like real per-branch streams rather than reusing letters.
+      let idx = 0;
+      const left0 = randAlpha(L0, idx); idx += L0;
+      const left1 = randAlpha(L1, idx); idx += L1;
+      const right0 = randAlpha(R0, idx); idx += R0;
+      const right1 = randAlpha(R1, idx);
+      const leftTree: Tree = { '{0}': left0, '{1}': left1 };
+      const rightTree: Tree = { '{0}': right0, '{1}': right1 };
+      const correct = Math.max(L0, R0) + Math.max(L1, R1);
+      const distractorCandidates = [
+        { n: 2, fb: "That's the branch count, not the pair count." },
+        { n: Math.max(L0, R0) * Math.max(L1, R1), fb: 'You multiplied across branches. Matching pairs branch-by-branch — branches don’t compound.' },
+        { n: Math.max(L0, R0), fb: "That's only one branch's pairs. The total covers every branch." },
+        { n: Math.max(L0 + L1, R0 + R1), fb: 'That flattens then matches. The lesson is branch-by-branch matching.' },
+      ];
+      const seen = new Set<number>([correct]);
+      const distractors: { n: number; fb: string }[] = [];
+      for (const c of distractorCandidates) {
+        if (c.n > 0 && !seen.has(c.n)) {
+          seen.add(c.n);
+          distractors.push(c);
+        }
+        if (distractors.length === 3) break;
+      }
+      const choices = shuffle([
+        { label: String(correct), ok: true, fb: `Right. {0} gives ${Math.max(L0, R0)} pairs, {1} gives ${Math.max(L1, R1)} → total ${correct}.` },
+        ...distractors.map((d) => ({ label: String(d.n), ok: false, fb: d.fb })),
+      ]);
+      // leftTree/rightTree aren't on GeneratedPayload but LessonCard merges
+      // the generator output onto the lesson object as plain fields — the
+      // cast lets us surface the regenerated trees without widening the
+      // payload type.
+      return { leftTree, rightTree, choices } as unknown as GeneratedPayload;
+    },
   },
 
   // ---------- OUTLINE INTRO ----------
