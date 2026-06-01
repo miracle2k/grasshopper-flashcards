@@ -550,7 +550,6 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
       tree={built}
       compact
       flush
-      style="inline"
       pillClass={s.numPill + ' ' + s.slotFilled + ' drag'}
       pillProps={(path, item, index) => ({
         'data-drop-id': dropTargets[path],
