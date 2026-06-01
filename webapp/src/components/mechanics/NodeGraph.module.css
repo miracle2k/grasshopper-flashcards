@@ -295,6 +295,16 @@
   flex-wrap: wrap;
   gap: 6px;
   margin: 8px 0 4px;
+  padding: 6px 8px;
+  border: 1px dashed transparent;
+  border-radius: 6px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+/* Lit when an in-tree pill is dragged back over the tray — signals that
+   releasing here removes the pill from the tree. */
+.numTrayOver {
+  background: var(--color-background-secondary);
+  border-color: var(--color-text-tertiary);
 }
 .numPill {
   font-family: var(--font-mono);

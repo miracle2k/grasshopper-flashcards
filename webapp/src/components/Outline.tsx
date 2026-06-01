@@ -1,28 +1,40 @@
-import { Fragment, forwardRef, useCallback, useRef, useState } from 'react';
+import {
+  Fragment,
+  forwardRef,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Tree } from '../types';
 import { expandRows, fmtPath, parsePath } from '../lib/tree';
 import s from './Outline.module.css';
 
 /**
  * Optional knobs for turning Outline into a controlled, editable tree renderer.
- * When absent the component is the pure renderer it has always been; when
- * present the parent passes `tree` + `onTreeChange`, and Outline renders
- * subtle controls per branch (drag-handle reorder, × delete) plus an
- * optional "+ branch" footer.
  *
- * Design choice: single-tap delete (no confirmation modal). The user can
- * re-add via "+ branch" — this isn't a destructive context, and a confirm
- * step would add friction to a learning interaction where rapid build-up
- * and tear-down is the whole point.
+ * When `interactive` is omitted the component is the pure renderer it has
+ * always been; when present the parent passes `tree` + `onTreeChange`, and
+ * Outline turns each row's path label into a drag affordance and each row
+ * body into a swipe-to-delete surface.
+ *
+ * Design choice: there is no visible grip icon and no × button. The path
+ * label IS the reorder/indent handle (cursor: grab), and a left-swipe on
+ * the row body reveals an iOS-style red delete action. Add-new is a quiet
+ * `+` footer.
+ *
+ * Single-tap delete on the revealed action — no confirmation modal. The
+ * user can always re-add via `+`, and a confirm step would add friction
+ * to a learning interaction where rapid build-up and tear-down is the
+ * whole point.
  */
 export type OutlineInteractive = {
   onTreeChange: (next: Tree) => void;
-  /** Render a 6-dot drag handle per branch row; drag to swap root-level order. */
+  /** Path-label drag to swap row positions / change indent. */
   allowReorder?: boolean;
-  /** Render a small × delete per branch row. Folder-only parents promote
-   *  their descendants up one level when removed. */
+  /** Swipe-left-to-delete on the row body; also delete via drag-far-left. */
   allowDelete?: boolean;
-  /** Render a "+ branch" footer row that appends an empty root branch. */
+  /** Render a quiet `+` footer that appends an empty root branch. */
   allowAddBranch?: boolean;
 };
 
@@ -36,7 +48,7 @@ type OutlineProps = {
   dropTargets?: Record<string, string>; // path -> id
   onDropAt?: (path: string, item: string) => void;
   className?: string;
-  /** When set, Outline gains add/delete/reorder controls. */
+  /** When set, Outline gains add/delete/reorder gestures. */
   interactive?: OutlineInteractive;
 };
 
@@ -54,36 +66,6 @@ const FOLDER_ICON = (
   </svg>
 );
 
-const GRIP_ICON = (
-  <svg
-    className={s.gripIcon}
-    viewBox="0 0 12 16"
-    fill="currentColor"
-    aria-hidden="true"
-  >
-    <circle cx="3" cy="3" r="1.2" />
-    <circle cx="3" cy="8" r="1.2" />
-    <circle cx="3" cy="13" r="1.2" />
-    <circle cx="9" cy="3" r="1.2" />
-    <circle cx="9" cy="8" r="1.2" />
-    <circle cx="9" cy="13" r="1.2" />
-  </svg>
-);
-
-const CLOSE_ICON = (
-  <svg
-    className={s.closeIcon}
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={1.6}
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    <path d="M4 4 L12 12 M12 4 L4 12" />
-  </svg>
-);
-
 /** Append a new empty root-level branch at the next root index. */
 function appendBranch(tree: Tree): Tree {
   let maxRoot = -1;
@@ -94,156 +76,227 @@ function appendBranch(tree: Tree): Tree {
   return { ...tree, [fmtPath([maxRoot + 1])]: [] };
 }
 
+/** Path A is an ancestor (strict) of B. */
+function isAncestorPath(a: number[], b: number[]): boolean {
+  if (a.length >= b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/** Re-pack indices so every level's siblings are contiguous 0..n in encounter order. */
+function normalisePaths(entries: Array<[number[], string[]]>): Tree {
+  // Sort by current numeric path so document order is stable.
+  // Then walk and assign new contiguous indices per parent prefix.
+  type Counter = { byParent: Map<string, number>; remap: Map<string, number[]> };
+  const c: Counter = { byParent: new Map(), remap: new Map() };
+  // We process in the supplied order (caller controls insertion order).
+  const out: Tree = {};
+  for (const [parts, items] of entries) {
+    const newParts: number[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const parentKey = newParts.join('.');
+      const oldKey = parts.slice(0, i + 1).join('.');
+      const cached = c.remap.get(oldKey);
+      if (cached) {
+        newParts.push(cached[cached.length - 1]);
+        continue;
+      }
+      const next = (c.byParent.get(parentKey) ?? 0);
+      c.byParent.set(parentKey, next + 1);
+      newParts.push(next);
+      c.remap.set(oldKey, [...newParts]);
+    }
+    out[fmtPath(newParts)] = items;
+  }
+  return out;
+}
+
 /**
- * Delete the branch (or folder) at `path` from the tree.
+ * Delete the branch (and any descendants) at `path`.
  *
- * - Leaf branch (the path is itself a key in the tree): drop just that entry,
- *   then renumber the siblings at that level so {0},{1},{2} stays contiguous.
- * - Folder-only ancestor (path appears only as a prefix of other branches):
- *   PROMOTE descendants up one level. e.g. deleting {1} when {1;0} and {1;1}
- *   exist turns them into siblings of the now-removed {1}. The promoted
- *   children take the slot the deleted folder occupied, and subsequent
- *   siblings shift up to make room — so deleting {1} from {0},{1;0},{1;1},{2}
- *   yields {0},{1},{2},{3} (the two ex-children land at {1} and {2}, and the
- *   former {2} becomes {3}).
- *
- * Edge case: if removal would empty the tree, leave one empty stub branch so
- * the user still has something to interact with (otherwise the "+ branch"
- * affordance is the only way back, which we want to preserve, but a stub
- * keeps the visual layout from collapsing to nothing).
- *
- * Path renormalisation is the genuinely hard part here — the naive approach
- * (renumber siblings of the removed path) collides when promoted children
- * land on the same indices as existing siblings. The implementation below
- * does a stable two-step: collect "groups" at the deleted level (one per
- * surviving entry in document order), then reassign group indices 0..n.
+ * Descendants of a deleted folder vanish along with it — a clean "remove
+ * this subtree" semantic. If the deletion would empty the tree, we leave
+ * a single empty stub branch so the visual layout doesn't collapse to
+ * nothing (the user still has the `+` footer, but the stub keeps the
+ * panel from looking broken between deletions).
  */
 function deleteAtPath(tree: Tree, path: string): Tree {
   const target = parsePath(path);
   if (target.length === 0) return tree;
-  const parentPrefix = target.slice(0, -1);
-  const reindexDepth = target.length - 1;
-
-  const isAncestor = (parts: number[], anc: number[]) => {
-    if (parts.length <= anc.length) return false;
-    for (let i = 0; i < anc.length; i++) if (parts[i] !== anc[i]) return false;
-    return true;
-  };
-  const sharesParent = (parts: number[]) => {
-    if (parts.length <= reindexDepth) return false;
-    for (let i = 0; i < parentPrefix.length; i++) {
-      if (parts[i] !== parentPrefix[i]) return false;
-    }
-    return true;
-  };
-
-  // Walk the entries in document order. For each one, decide:
-  //   a) drop entirely (exact match)
-  //   b) promote (descendant of the folder being removed) — its "group key"
-  //      at the deleted level is its OWN segment-one-deeper.
-  //   c) keep as-is — its group key is its original segment at reindexDepth.
-  //   d) untouched (different subtree entirely) — passes through.
-  //
-  // Each entry's group key determines which slot it claims at the deleted
-  // level. Group keys are assigned new contiguous indices in encounter order.
-  type Survivor = { parts: number[]; items: string[]; groupKey?: number };
-  const survivors: Survivor[] = [];
+  const survivors: Array<[number[], string[]]> = [];
   for (const [p, items] of Object.entries(tree)) {
     const parts = parsePath(p);
-    if (parts.length === target.length && parts.every((n, i) => n === target[i])) {
-      continue; // exact match: drop
-    }
-    if (isAncestor(parts, target)) {
-      // Promote: the segment immediately under the removed folder becomes
-      // the new group identity at the deleted depth. The deleted folder's
-      // own segment is spliced out of the path.
-      const promotedParts = [...parts.slice(0, reindexDepth), ...parts.slice(target.length)];
-      const groupKey = parts[target.length]; // the next segment down
-      survivors.push({ parts: promotedParts, items, groupKey });
-    } else if (sharesParent(parts)) {
-      // Same parent as the deleted node — its segment at reindexDepth
-      // participates in renumbering. We tag the group key with a large
-      // offset so it never collides with promoted children's group keys
-      // (which can occupy the deleted folder's slot).
-      survivors.push({ parts: [...parts], items, groupKey: 1_000_000 + parts[reindexDepth] });
-    } else {
-      survivors.push({ parts: [...parts], items });
-    }
+    if (parts.length === target.length && parts.every((n, i) => n === target[i])) continue;
+    if (isAncestorPath(target, parts)) continue;
+    survivors.push([parts, items]);
   }
-
-  // Assign new contiguous indices to group keys, in encounter order.
-  // Groups derived from promotion (low keys) come from the deleted folder's
-  // children; groups from existing siblings (high keys >= 1_000_000) come
-  // after — but encounter order keeps the tree's document order intact, so
-  // a sibling that appeared BEFORE the deleted folder in the source stays
-  // before its ex-children in the output.
-  const groupIndexRemap = new Map<number, number>();
-  let nextIdx = 0;
-  // We also need to know what indices the ORIGINAL siblings (other than the
-  // deleted target) had, so promoted children can be slotted into the
-  // deleted folder's old position. The simplest invariant: walk survivors
-  // in their stored order; first time we see each group key, assign it the
-  // next free index that's >= the index it WOULD have had, accounting for
-  // the removal of the target's index.
-  // But honestly, the cleanest semantic is "preserve document order at the
-  // deleted level". So we do exactly that: encounter order → 0,1,2,…
-  for (const s of survivors) {
-    if (s.groupKey === undefined) continue;
-    if (!groupIndexRemap.has(s.groupKey)) {
-      groupIndexRemap.set(s.groupKey, nextIdx++);
-    }
-  }
-
-  const next: Tree = {};
-  for (const s of survivors) {
-    const parts = [...s.parts];
-    if (s.groupKey !== undefined) {
-      parts[reindexDepth] = groupIndexRemap.get(s.groupKey)!;
-    }
-    next[fmtPath(parts)] = s.items;
-  }
-
-  if (Object.keys(next).length === 0) {
-    next[fmtPath([0])] = [];
-  }
-  return next;
+  if (survivors.length === 0) return { [fmtPath([0])]: [] };
+  return normalisePaths(survivors);
 }
 
-/** Swap two root-level branches and renumber so {0},{1},{2} stays contiguous. */
-function swapRootBranches(tree: Tree, pathA: string, pathB: string): Tree {
+/**
+ * Swap two subtrees in document order. If both paths exist as keys the
+ * subtrees rooted at each path trade places; sibling indices renumber so
+ * the tree stays contiguous.
+ *
+ * Implementation: collect the entries in two groups (one belonging to
+ * subtree A, one to subtree B, the rest untouched), then rebuild the
+ * document order with the groups swapped. This keeps deeper subtrees
+ * intact — swapping {0} and {1} moves {0;0}, {0;0;1}, … as a unit.
+ */
+function swapSubtrees(tree: Tree, pathA: string, pathB: string): Tree {
   const a = parsePath(pathA);
   const b = parsePath(pathB);
-  if (a.length !== 1 || b.length !== 1) return tree;
-  const ai = a[0];
-  const bi = b[0];
-  if (ai === bi) return tree;
-  const next: Tree = {};
+  if (a.length === 0 || b.length === 0) return tree;
+  // Don't try cross-level swaps — they'd require reparenting semantics
+  // that aren't necessarily desired. Same-depth swap only.
+  if (a.length !== b.length) return tree;
+  // Don't swap a path with its own ancestor/descendant.
+  if (isAncestorPath(a, b) || isAncestorPath(b, a)) return tree;
+
+  const inSubtree = (parts: number[], root: number[]) => {
+    if (parts.length < root.length) return false;
+    for (let i = 0; i < root.length; i++) if (parts[i] !== root[i]) return false;
+    return true;
+  };
+
+  // Rewrite each path: if it's inside A's subtree, retarget under B (and
+  // vice versa). The remainder of the path (below the swap point) stays.
+  const survivors: Array<[number[], string[]]> = [];
   for (const [p, items] of Object.entries(tree)) {
     const parts = parsePath(p);
-    if (parts.length === 0) {
-      next[p] = items;
-      continue;
+    let next = parts;
+    if (inSubtree(parts, a)) {
+      next = [...b, ...parts.slice(a.length)];
+    } else if (inSubtree(parts, b)) {
+      next = [...a, ...parts.slice(b.length)];
     }
-    let head = parts[0];
-    if (head === ai) head = bi;
-    else if (head === bi) head = ai;
-    next[fmtPath([head, ...parts.slice(1)])] = items;
+    survivors.push([next, items]);
   }
-  // Re-sort top-level so output order matches the new numbering.
-  const sorted: Tree = {};
-  const keys = Object.keys(next).sort((p1, p2) => {
-    const a1 = parsePath(p1);
-    const a2 = parsePath(p2);
-    for (let i = 0; i < Math.max(a1.length, a2.length); i++) {
-      const v1 = a1[i] ?? -1;
-      const v2 = a2[i] ?? -1;
+  // Stable-sort lexicographically on numeric segments to give the renormaliser
+  // a sane document order to walk.
+  survivors.sort((x, y) => {
+    const ax = x[0];
+    const ay = y[0];
+    for (let i = 0; i < Math.max(ax.length, ay.length); i++) {
+      const v1 = ax[i] ?? -1;
+      const v2 = ay[i] ?? -1;
       if (v1 !== v2) return v1 - v2;
     }
     return 0;
   });
-  for (const k of keys) sorted[k] = next[k];
-  return sorted;
+  return normalisePaths(survivors);
 }
+
+/**
+ * Demote the branch at `path` to become the last child of its previous
+ * same-depth sibling. Returns the tree unchanged if there is no previous
+ * sibling (depth-0 first row, or a row that's already first at its level).
+ *
+ * Descendants travel along: demoting {1} when it has children means those
+ * children just gain one segment in their path.
+ */
+function demoteAtPath(tree: Tree, path: string): Tree | null {
+  const target = parsePath(path);
+  if (target.length === 0) return null;
+  const myIdx = target[target.length - 1];
+  if (myIdx === 0) return null; // no previous sibling
+  const parentPrefix = target.slice(0, -1);
+  const prevSibling = [...parentPrefix, myIdx - 1];
+  // The previous sibling has to exist (either as a leaf or a folder).
+  const prevKey = fmtPath(prevSibling);
+  const hasPrev =
+    tree[prevKey] !== undefined ||
+    Object.keys(tree).some((p) => isAncestorPath(prevSibling, parsePath(p)));
+  if (!hasPrev) return null;
+  // Count existing children of the previous sibling to place us at the end.
+  let childCount = 0;
+  for (const p of Object.keys(tree)) {
+    const parts = parsePath(p);
+    if (parts.length > prevSibling.length && parts.slice(0, prevSibling.length).every((n, i) => n === prevSibling[i])) {
+      if (parts.length === prevSibling.length + 1) childCount++;
+    }
+  }
+  // If the previous sibling exists only as a leaf (in `tree` directly) it
+  // becomes a folder hosting our subtree; its own items stay attached to
+  // the now-folder path. That's fine — Outline rendering tolerates a
+  // folder path that also has items.
+
+  const survivors: Array<[number[], string[]]> = [];
+  for (const [p, items] of Object.entries(tree)) {
+    const parts = parsePath(p);
+    if (parts.length >= target.length && parts.slice(0, target.length).every((n, i) => n === target[i])) {
+      // Inside our subtree — splice our path's last segment, replace with
+      // prev-sibling + childCount + the rest below us.
+      const tail = parts.slice(target.length);
+      const newParts = [...prevSibling, childCount, ...tail];
+      survivors.push([newParts, items]);
+    } else {
+      survivors.push([parts, items]);
+    }
+  }
+  survivors.sort((x, y) => {
+    const ax = x[0];
+    const ay = y[0];
+    for (let i = 0; i < Math.max(ax.length, ay.length); i++) {
+      const v1 = ax[i] ?? -1;
+      const v2 = ay[i] ?? -1;
+      if (v1 !== v2) return v1 - v2;
+    }
+    return 0;
+  });
+  return normalisePaths(survivors);
+}
+
+/**
+ * Promote the branch at `path` one level up — it becomes the next sibling
+ * of its parent. Returns null if the path is already at root level (no
+ * parent to escape from).
+ *
+ * Descendants travel along: promoting {0;1} with children turns those
+ * children into descendants of the promoted {1}-or-similar.
+ */
+function promoteAtPath(tree: Tree, path: string): Tree | null {
+  const target = parsePath(path);
+  if (target.length <= 1) return null;
+  const parent = target.slice(0, -1);
+  // New position: parent's parent + (parent's index + 1). i.e. inserted as
+  // the next sibling of the parent. The normaliser will renumber so this
+  // just needs to be > the parent's index.
+  const grandparent = parent.slice(0, -1);
+  const newHead = [...grandparent, parent[parent.length - 1] + 0.5];
+  // We can't actually put a fractional index in the tree, but we sort
+  // numerically and then renormalise — so 0.5 will land between {0} and
+  // {1} of the grandparent's children, then become an integer index.
+  const survivors: Array<[number[], string[]]> = [];
+  for (const [p, items] of Object.entries(tree)) {
+    const parts = parsePath(p);
+    if (parts.length >= target.length && parts.slice(0, target.length).every((n, i) => n === target[i])) {
+      const tail = parts.slice(target.length);
+      const newParts = [...newHead, ...tail];
+      survivors.push([newParts, items]);
+    } else {
+      survivors.push([parts, items]);
+    }
+  }
+  survivors.sort((x, y) => {
+    const ax = x[0];
+    const ay = y[0];
+    for (let i = 0; i < Math.max(ax.length, ay.length); i++) {
+      const v1 = ax[i] ?? -Infinity;
+      const v2 = ay[i] ?? -Infinity;
+      if (v1 !== v2) return v1 - v2;
+    }
+    return 0;
+  });
+  return normalisePaths(survivors);
+}
+
+/** Visual constants for the gesture system. */
+const INDENT_STEP = 20; // px per nesting level
+const SWIPE_REVEAL = 80; // px width of revealed delete action
+const SWIPE_COMMIT = 40; // px past which we snap to fully-revealed
+const DRAG_THRESHOLD = 4; // px before we consider a gesture started
 
 const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
   {
@@ -261,59 +314,248 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
 ) {
   const rows = expandRows(tree);
 
-  // Pointer-drag state for branch reorder. Kept local rather than using
-  // usePointerDrag because the drag-handle pattern (no ghost clone, just
-  // hit-testing other rows) is materially different from the pill drag —
-  // we only need to track which row the pointer is over and commit a swap
-  // on release.
-  const [dragPath, setDragPath] = useState<string | null>(null);
-  const [hoverPath, setHoverPath] = useState<string | null>(null);
-  const dragRef = useRef<{ path: string; pointerId: number } | null>(null);
+  // ---- Path-label drag (reorder + indent change) -------------------------
+  // We track dx/dy live so the row visually translates as the user drags.
+  // dx maps to indent steps (live preview); dy + hovered-row-at-release
+  // determines the swap target. On release we commit BOTH if applicable.
+  type PathDragState = {
+    path: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    dx: number;
+    dy: number;
+    moved: boolean;
+    hoverPath: string | null;
+  };
+  const pathDragRef = useRef<PathDragState | null>(null);
+  const [pathDrag, setPathDrag] = useState<{
+    path: string;
+    dx: number;
+    dy: number;
+    hoverPath: string | null;
+    indentDelta: number;
+  } | null>(null);
 
-  const handleReorderDown = useCallback(
+  // ---- Swipe-to-delete on row body ---------------------------------------
+  // Tracked per row. Only one row can be in "swiped" state at a time —
+  // tapping/swiping another row collapses the previous.
+  const [swipedPath, setSwipedPath] = useState<string | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState<number>(0);
+  type SwipeState = {
+    path: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    dx: number;
+    captured: boolean;
+    target: HTMLElement;
+  };
+  const swipeRef = useRef<SwipeState | null>(null);
+
+  // ---- Path-label drag handlers ------------------------------------------
+
+  const handlePathDown = useCallback(
     (e: React.PointerEvent<HTMLElement>, path: string) => {
       if (!interactive?.allowReorder) return;
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      dragRef.current = { path, pointerId: e.pointerId };
-      setDragPath(path);
+      pathDragRef.current = {
+        path,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        dx: 0,
+        dy: 0,
+        moved: false,
+        hoverPath: null,
+      };
+      // Collapse any swiped row when a new gesture starts.
+      setSwipedPath(null);
+      setSwipeOffset(0);
     },
     [interactive],
   );
 
-  const handleReorderMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
-    if (!dragRef.current) return;
+  const handlePathMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const drag = pathDragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+    drag.moved = true;
+    drag.dx = dx;
+    drag.dy = dy;
+    // Hit-test for hover row (used for vertical swap target).
     const el = document.elementFromPoint(e.clientX, e.clientY);
-    if (!el) {
-      setHoverPath(null);
+    const row =
+      el && (el as HTMLElement).closest('[data-reorder-path]')
+        ? ((el as HTMLElement).closest('[data-reorder-path]') as HTMLElement)
+        : null;
+    drag.hoverPath = row?.getAttribute('data-reorder-path') || null;
+    const indentDelta = Math.trunc(dx / INDENT_STEP);
+    setPathDrag({
+      path: drag.path,
+      dx,
+      dy,
+      hoverPath: drag.hoverPath,
+      indentDelta,
+    });
+  }, []);
+
+  const handlePathUp = useCallback(() => {
+    const drag = pathDragRef.current;
+    pathDragRef.current = null;
+    setPathDrag(null);
+    if (!drag || !interactive) return;
+    if (!drag.moved) return;
+
+    const horiz = Math.abs(drag.dx);
+    const vert = Math.abs(drag.dy);
+    const indentDelta = Math.trunc(drag.dx / INDENT_STEP);
+
+    // Drag-far-left as a delete shortcut: needs allowDelete AND a strong
+    // leftward intent (more than two indent steps and dominant horizontal).
+    if (
+      interactive.allowDelete &&
+      drag.dx < -INDENT_STEP * 2 &&
+      horiz > vert
+    ) {
+      interactive.onTreeChange(deleteAtPath(tree, drag.path));
       return;
     }
-    const row = (el as HTMLElement).closest('[data-reorder-path]') as HTMLElement | null;
-    setHoverPath(row?.getAttribute('data-reorder-path') || null);
+
+    // Horizontal dominant → indent change.
+    if (horiz > vert && Math.abs(indentDelta) >= 1) {
+      if (indentDelta > 0) {
+        const next = demoteAtPath(tree, drag.path);
+        if (next) interactive.onTreeChange(next);
+        return;
+      } else {
+        const next = promoteAtPath(tree, drag.path);
+        if (next) interactive.onTreeChange(next);
+        return;
+      }
+    }
+
+    // Vertical dominant → swap with hovered row.
+    if (drag.hoverPath && drag.hoverPath !== drag.path) {
+      interactive.onTreeChange(swapSubtrees(tree, drag.path, drag.hoverPath));
+      return;
+    }
+    // No commit — snap back animation happens automatically because
+    // pathDrag is cleared.
+  }, [interactive, tree]);
+
+  const handlePathCancel = useCallback(() => {
+    pathDragRef.current = null;
+    setPathDrag(null);
   }, []);
 
-  const handleReorderUp = useCallback(() => {
-    const drag = dragRef.current;
-    dragRef.current = null;
-    const target = hoverPath;
-    setDragPath(null);
-    setHoverPath(null);
-    if (!drag || !interactive) return;
-    if (!target || target === drag.path) return;
-    interactive.onTreeChange(swapRootBranches(tree, drag.path, target));
-  }, [hoverPath, interactive, tree]);
+  // ---- Swipe-to-delete handlers ------------------------------------------
 
-  const handleReorderCancel = useCallback(() => {
-    dragRef.current = null;
-    setDragPath(null);
-    setHoverPath(null);
+  const handleBodyDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>, path: string) => {
+      if (!interactive?.allowDelete) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      // Don't start a swipe if the user is interacting with a pill or
+      // anything explicitly marked as ungrabbable (e.g. inline drop slots).
+      const tgt = e.target as HTMLElement;
+      if (tgt.closest('[data-no-swipe]') || tgt.closest('.gh-pill')) return;
+      swipeRef.current = {
+        path,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        dx: 0,
+        captured: false,
+        target: e.currentTarget as HTMLElement,
+      };
+    },
+    [interactive],
+  );
+
+  const handleBodyMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const sw = swipeRef.current;
+    if (!sw) return;
+    const dx = e.clientX - sw.startX;
+    const dy = e.clientY - sw.startY;
+    // Only commit to a horizontal swipe gesture once horizontal motion
+    // dominates and crosses the threshold. This way a vertical scroll
+    // attempt (even on a row body) isn't hijacked.
+    if (!sw.captured) {
+      if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+      if (Math.abs(dx) <= Math.abs(dy)) {
+        // Vertical scroll intent — abandon the swipe.
+        swipeRef.current = null;
+        return;
+      }
+      sw.captured = true;
+      try {
+        sw.target.setPointerCapture(sw.pointerId);
+      } catch {
+        // setPointerCapture can throw if the element no longer hosts the
+        // pointer; safe to ignore — we just fall back to bubbling events.
+      }
+    }
+    sw.dx = dx;
+    // Clamp: only left-swipe reveals; rightward past 0 closes any open row.
+    let off = Math.max(-SWIPE_REVEAL - 12, Math.min(0, dx));
+    // If a different row was previously swiped open, opening THIS row
+    // collapses it (the visual update happens via swipedPath state).
+    if (swipedPath && swipedPath !== sw.path && dx < -DRAG_THRESHOLD) {
+      setSwipedPath(null);
+    }
+    setSwipedPath(sw.path);
+    setSwipeOffset(off);
+  }, [swipedPath]);
+
+  const handleBodyUp = useCallback(() => {
+    const sw = swipeRef.current;
+    swipeRef.current = null;
+    if (!sw) return;
+    if (!sw.captured) return;
+    if (sw.dx < -SWIPE_COMMIT) {
+      // Snap to fully revealed.
+      setSwipedPath(sw.path);
+      setSwipeOffset(-SWIPE_REVEAL);
+    } else {
+      // Snap back closed.
+      setSwipedPath(null);
+      setSwipeOffset(0);
+    }
   }, []);
 
-  const handleDelete = useCallback(
+  const handleBodyCancel = useCallback(() => {
+    swipeRef.current = null;
+    setSwipedPath(null);
+    setSwipeOffset(0);
+  }, []);
+
+  // ---- Tap-outside collapses any open swipe row --------------------------
+  useEffect(() => {
+    if (!swipedPath) return;
+    const onDocPointer = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el) return;
+      // If the click is inside the still-open swiped row, ignore — they
+      // either tapped the delete action (handled separately) or are
+      // intentionally interacting with the row content.
+      if (el.closest(`[data-swipe-path="${swipedPath}"]`)) return;
+      setSwipedPath(null);
+      setSwipeOffset(0);
+    };
+    document.addEventListener('pointerdown', onDocPointer, true);
+    return () => document.removeEventListener('pointerdown', onDocPointer, true);
+  }, [swipedPath]);
+
+  const handleDeleteClick = useCallback(
     (path: string) => {
       if (!interactive?.allowDelete) return;
+      setSwipedPath(null);
+      setSwipeOffset(0);
       interactive.onTreeChange(deleteAtPath(tree, path));
     },
     [interactive, tree],
@@ -323,14 +565,6 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
     if (!interactive?.allowAddBranch) return;
     interactive.onTreeChange(appendBranch(tree));
   }, [interactive, tree]);
-
-  // Only root-level branches participate in reorder for this pass; deeper
-  // nesting hides the grip to keep semantics unambiguous (swapping {0;1}
-  // with {1;0} would need a more involved reparenting model).
-  const showControlsFor = (path: string) => {
-    const depth = parsePath(path).length;
-    return depth === 1;
-  };
 
   return (
     <div
@@ -346,88 +580,173 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
       {rows.map(({ path, items, depth }) => {
         const hasItems = items && items.length > 0;
         const hasDrop = dropTargets && dropTargets[path];
-        const isRoot = showControlsFor(path);
-        const interactiveControls =
-          interactive && isRoot ? (
-            <span className={s.rowControls}>
-              {interactive.allowReorder && (
-                <button
-                  type="button"
-                  className={
-                    s.gripBtn + (dragPath === path ? ' ' + s.gripActive : '')
-                  }
-                  aria-label={`Reorder branch ${path}`}
-                  onPointerDown={(e) => handleReorderDown(e, path)}
-                  onPointerMove={handleReorderMove}
-                  onPointerUp={handleReorderUp}
-                  onPointerCancel={handleReorderCancel}
+        const isSwiped = interactive && swipedPath === path;
+        const isPathDragging = interactive && pathDrag && pathDrag.path === path;
+        const isPathHover =
+          interactive &&
+          pathDrag &&
+          pathDrag.hoverPath === path &&
+          pathDrag.path !== path;
+
+        // Live indent preview while the path label is being dragged.
+        // We add indentDelta to the visible depth, clamped at depth 0
+        // (you can't promote past the root). The clamp also feeds back
+        // into the horizontal translate below so the row appears to hit
+        // a wall when the user drags further left than allowed.
+        const rawIndentDelta = isPathDragging && pathDrag ? pathDrag.indentDelta : 0;
+        const clampedIndentDelta = Math.max(-depth, rawIndentDelta);
+        const previewIndent =
+          isPathDragging && pathDrag
+            ? depth + clampedIndentDelta
+            : depth;
+
+        // Row transform: the path drag's horizontal motion commits as an
+        // indent change (visualised via padding-left), so we don't
+        // double-count it in translateX — translate only the dy and the
+        // residual fractional dx within the current tab stop.
+        const pathDragDx = isPathDragging && pathDrag
+          ? pathDrag.dx - clampedIndentDelta * INDENT_STEP
+          : 0;
+        const pathDragDy = isPathDragging && pathDrag ? pathDrag.dy : 0;
+        const swipeDx = isSwiped ? swipeOffset : 0;
+
+        const transform =
+          isPathDragging
+            ? `translate(${pathDragDx}px, ${pathDragDy}px)`
+            : isSwiped
+              ? `translateX(${swipeDx}px)`
+              : undefined;
+
+        const transition =
+          isPathDragging || (swipeRef.current && swipeRef.current.path === path)
+            ? 'none'
+            : 'transform 200ms cubic-bezier(.2,.8,.2,1)';
+
+        const pathLabelClass =
+          'gh-path' +
+          (interactive?.allowReorder ? ' ' + s.pathDraggable : '') +
+          (isPathDragging ? ' ' + s.pathDragging : '');
+
+        const pathLabelHandlers = interactive?.allowReorder
+          ? {
+              onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+                handlePathDown(e, path),
+              onPointerMove: handlePathMove,
+              onPointerUp: handlePathUp,
+              onPointerCancel: handlePathCancel,
+            }
+          : {};
+
+        // Row body handlers — only when delete is allowed and we're NOT
+        // dragging the path label (which uses its own pointer capture).
+        const bodyHandlers = interactive?.allowDelete
+          ? {
+              onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+                handleBodyDown(e, path),
+              onPointerMove: handleBodyMove,
+              onPointerUp: handleBodyUp,
+              onPointerCancel: handleBodyCancel,
+            }
+          : {};
+
+        // The swipe-delete affordance behind the row content. Rendered
+        // absolutely on the right; revealed as the row slides left.
+        // We stop pointerdown propagation so a tap on the action doesn't
+        // bubble up and start a fresh swipe gesture on the row body.
+        const deleteAction = interactive?.allowDelete ? (
+          <button
+            type="button"
+            className={s.deleteAction}
+            aria-label={`Delete ${path}`}
+            data-no-swipe
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDeleteClick(path);
+            }}
+            tabIndex={isSwiped ? 0 : -1}
+          >
+            Delete
+          </button>
+        ) : null;
+
+        const dropTargetSlot =
+          style === 'inline' && hasDrop ? (
+            <span
+              className="gh-drop"
+              data-drop-path={path}
+              data-drop-id={dropTargets![path]}
+              data-no-swipe
+            />
+          ) : null;
+
+        const inlinePills =
+          style === 'inline' && hasItems ? (
+            <span className="gh-pills">
+              {items!.map((item, i) => (
+                <span
+                  key={i}
+                  className={'gh-pill' + (pillClass ? ' ' + pillClass : '')}
+                  data-path={path}
+                  data-index={i}
+                  data-item={item}
+                  {...(pillProps?.(path, item, i) || {})}
                 >
-                  {GRIP_ICON}
-                </button>
-              )}
-              {interactive.allowDelete && (
-                <button
-                  type="button"
-                  className={s.deleteBtn}
-                  aria-label={`Delete branch ${path}`}
-                  onClick={() => handleDelete(path)}
-                >
-                  {CLOSE_ICON}
-                </button>
-              )}
+                  {item}
+                </span>
+              ))}
             </span>
           ) : null;
 
+        // Folder row: the path label sits at the start, draggable when
+        // interactive; the row body holds inline pills/drop slot (inline
+        // style) and is swipe-target when delete is enabled.
         const folderRow = (
           <div
             key={path + ':folder'}
             className={
               'gh-row gh-row-folder' +
-              (interactive && isRoot && hoverPath === path && dragPath && dragPath !== path
-                ? ' ' + s.dropTarget
-                : '')
+              (interactive ? ' ' + s.row : '') +
+              (isPathHover ? ' ' + s.dropTarget : '')
             }
             data-path={path}
-            data-reorder-path={interactive?.allowReorder && isRoot ? path : undefined}
-            style={{ paddingLeft: depth * 20 }}
+            data-reorder-path={interactive?.allowReorder ? path : undefined}
+            data-swipe-path={interactive ? path : undefined}
+            data-swiped={isSwiped ? '1' : undefined}
+            style={{
+              paddingLeft: previewIndent * INDENT_STEP,
+              transform,
+              transition,
+              zIndex: isPathDragging ? 5 : undefined,
+              position: interactive ? 'relative' : undefined,
+            }}
+            {...bodyHandlers}
           >
-            <span className="gh-path">
+            {deleteAction}
+            <span className={pathLabelClass} {...pathLabelHandlers}>
               {FOLDER_ICON}
               <span>{path}</span>
             </span>
-            {style === 'inline' && hasItems && (
-              <span className="gh-pills">
-                {items!.map((item, i) => (
-                  <span
-                    key={i}
-                    className={'gh-pill' + (pillClass ? ' ' + pillClass : '')}
-                    data-path={path}
-                    data-index={i}
-                    data-item={item}
-                    {...(pillProps?.(path, item, i) || {})}
-                  >
-                    {item}
-                  </span>
-                ))}
-              </span>
-            )}
-            {style === 'inline' && hasDrop && (
-              <span className="gh-drop" data-drop-path={path} data-drop-id={dropTargets![path]} />
-            )}
-            {interactiveControls}
+            {inlinePills}
+            {dropTargetSlot}
           </div>
         );
 
         if (style === 'inline') return folderRow;
 
-        // nested style: items on their own indented row
+        // nested style: items on their own indented row.
         const itemsRow =
           hasItems || hasDrop ? (
             <div
               key={path + ':items'}
               className="gh-row gh-row-items"
               data-path={path}
-              style={{ paddingLeft: (depth + 1) * 20 }}
+              data-swipe-path={interactive ? path : undefined}
+              style={{
+                paddingLeft: (previewIndent + 1) * INDENT_STEP,
+                transform,
+                transition,
+              }}
             >
               {hasItems && (
                 <span className="gh-pills">
@@ -446,7 +765,12 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
                 </span>
               )}
               {hasDrop && (
-                <span className="gh-drop" data-drop-path={path} data-drop-id={dropTargets![path]} />
+                <span
+                  className="gh-drop"
+                  data-drop-path={path}
+                  data-drop-id={dropTargets![path]}
+                  data-no-swipe
+                />
               )}
             </div>
           ) : null;
@@ -466,7 +790,6 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
           aria-label="Add new branch"
         >
           <span className={s.addPlus}>+</span>
-          <span>branch</span>
         </button>
       )}
     </div>

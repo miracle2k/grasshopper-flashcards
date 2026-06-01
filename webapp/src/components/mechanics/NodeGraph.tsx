@@ -345,44 +345,57 @@ type BuildProps = {
 
 /**
  * Build mode — the user constructs the output tree from scratch using the
- * SAME canonical Outline the rest of the app renders. Subtle "+ branch",
- * delete and drag-handle controls live on the Outline itself; the number
- * tray below provides the pills that fill each branch's count.
+ * SAME canonical Outline the rest of the app renders.
  *
- * Validation: when the user's constructed tree structurally equals the
- * expected output, success fires.
+ * Three gestures shape the tree:
+ *   - drag the path label vertically → swap that subtree with the row
+ *     under the cursor; drag horizontally → demote (right) or promote
+ *     (left) one level of nesting; drag far-left → delete.
+ *   - swipe-left on the row body → reveal a red Delete action; tap to
+ *     remove the row (and any descendants).
+ *   - tap the `+` footer → append an empty root branch.
+ *
+ * The number tray below is a small palette of pills. Pills DO NOT deplete
+ * on drop — each number can appear in multiple branches, and a branch
+ * can accept multiple items. Pills already living in the tree are
+ * themselves draggable: drop one onto another branch to move it; drop it
+ * back onto the tray to remove it from the tree.
+ *
+ * Validation: every state change runs `treeEqual` against the expected
+ * output. On match the panel locks and `onCorrect` fires.
  */
 function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
+  // Tray bounds: cover at minimum {0..3}, expand if the expected tree
+  // contains larger counts. We keep this tidy rather than always rendering
+  // {0..9} so the palette stays readable at narrow viewports.
   const expectedMaxCount = useMemo(() => {
     let m = 0;
     for (const items of Object.values(expected)) {
-      const n = Number(items[0]);
-      if (!Number.isNaN(n) && n > m) m = n;
+      for (const it of items) {
+        const n = Number(it);
+        if (!Number.isNaN(n) && n > m) m = n;
+      }
     }
     return m;
   }, [expected]);
   const tray = useMemo(() => {
-    const top = Math.max(3, expectedMaxCount + 2);
+    const top = Math.max(3, expectedMaxCount + 1);
     const nums: number[] = [];
     for (let i = 0; i <= top; i++) nums.push(i);
     return nums;
   }, [expectedMaxCount]);
 
-  // The user's evolving tree. Starts empty — no branches at all. Each branch
-  // holds either zero items (rendered as a dashed drop slot) or exactly one
-  // number pill once a count has been assigned.
+  // The user's evolving tree. Starts empty.
   const [built, setBuilt] = useState<Tree>({});
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const [wrongPath, setWrongPath] = useState<string | null>(null);
+  const [hoverClass, setHoverClass] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // Path -> stable drop id, used both for the dashed slot on an empty
-  // branch AND as the data-drop-id on the filled pill so the drag hook's
-  // hit-test resolves to the same path either way. The slot affordance
-  // only renders for empty branches (see `slotTargets` below); a filled
-  // branch's pill IS the drop target, and dropping replaces its count.
+  // Each branch is its own drop target — drops APPEND items to that branch.
+  // We also surface a `data-drop-id` on each existing pill so the drag
+  // hit-test resolves to the containing branch when a pill is hovered.
   const dropTargets = useMemo<Record<string, string>>(() => {
     const m: Record<string, string> = {};
     for (const p of Object.keys(built)) {
@@ -390,13 +403,6 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
     }
     return m;
   }, [built]);
-  const slotTargets = useMemo<Record<string, string>>(() => {
-    const m: Record<string, string> = {};
-    for (const [p, items] of Object.entries(built)) {
-      if (items.length === 0) m[p] = dropTargets[p];
-    }
-    return m;
-  }, [built, dropTargets]);
   const idToPath = useMemo(() => {
     const m: Record<string, string> = {};
     for (const [p, id] of Object.entries(dropTargets)) m[id] = p;
@@ -407,40 +413,78 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
     (next: Tree) => {
       if (treeEqual(next, expected)) {
         setLocked(true);
-        setFb({ kind: 'ok', text: "Correct — List Length emits each branch's count, in place." });
+        setFb({
+          kind: 'ok',
+          text: "Correct — List Length emits each branch's count, in place.",
+        });
         onCorrect();
       }
     },
     [expected, onCorrect],
   );
 
+  // Drag source provenance: if `srcPath` is set, the dragged pill came from
+  // an existing branch (and an index inside it). When the drop resolves we
+  // first remove it from that branch, then append at the target. The drag
+  // hook only passes the `item` string; we stash the source via a ref keyed
+  // off pointerdown.
+  const dragSrcRef = useRef<{ path: string; index: number } | null>(null);
+
   const handleDrop = useCallback(
     (hit: DragHit, item: string) => {
       setHoverId(null);
-      if (!hit.dropId) return;
-      const path = idToPath[hit.dropId];
-      if (!path) return;
-      setBuilt((prev) => {
-        const next: Tree = { ...prev, [path]: [item] };
-        queueMicrotask(() => checkComplete(next));
-        // Clear lingering bad feedback once the user does something.
-        setFb(null);
-        return next;
-      });
-      // If they fill a branch with a number that's globally not in the
-      // expected tree, give a gentle nudge — but don't lock anything; the
-      // user is still building and may reorder/re-drop.
-      const expectedNums = new Set(Object.values(expected).map((it) => it[0]));
-      if (!expectedNums.has(item)) {
-        setWrongPath(path);
-        window.setTimeout(() => setWrongPath(null), 360);
+      setHoverClass(null);
+      const src = dragSrcRef.current;
+      dragSrcRef.current = null;
+
+      // Dropped onto a branch: append the item there. If the pill came
+      // from another branch, remove it from its source first (and from
+      // the same branch only if a different index).
+      if (hit.dropId) {
+        const path = idToPath[hit.dropId];
+        if (!path) return;
+        setBuilt((prev) => {
+          const next: Tree = {};
+          for (const [p, items] of Object.entries(prev)) next[p] = [...items];
+          if (src && next[src.path]) {
+            next[src.path] = next[src.path].filter((_, i) => i !== src.index);
+          }
+          next[path] = [...(next[path] || []), item];
+          queueMicrotask(() => checkComplete(next));
+          setFb(null);
+          return next;
+        });
+        return;
+      }
+
+      // Dropped onto the tray: remove the in-tree pill (palette is the
+      // "graveyard" for unwanted items, matching how iOS lists return
+      // dragged objects to a source list). Anywhere ELSE off-target is a
+      // no-op — the pill stays where it was. Tray pills (no src) are
+      // unaffected by any off-target drop, matching the infinite-palette
+      // semantic.
+      if (src && hit.hitClass === s.numTray) {
+        setBuilt((prev) => {
+          const next: Tree = {};
+          for (const [p, items] of Object.entries(prev)) next[p] = [...items];
+          if (next[src.path]) {
+            next[src.path] = next[src.path].filter((_, i) => i !== src.index);
+          }
+          queueMicrotask(() => checkComplete(next));
+          setFb(null);
+          return next;
+        });
       }
     },
-    [idToPath, checkComplete, expected],
+    [idToPath, checkComplete],
   );
 
   const drag = usePointerDrag({
-    onHover: (hit) => setHoverId(hit.dropId || null),
+    zoneClasses: [s.numTray],
+    onHover: (hit) => {
+      setHoverId(hit.dropId || null);
+      setHoverClass(hit.hitClass || null);
+    },
     onDrop: handleDrop,
   });
 
@@ -450,24 +494,52 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
     all.forEach((el) => {
       el.classList.toggle('over', el.getAttribute('data-drop-id') === hoverId);
     });
-  }, [hoverId]);
-
-  // Visual flash for the most recent rejected drop.
-  useEffect(() => {
-    if (!cardRef.current) return;
-    const all = cardRef.current.querySelectorAll<HTMLElement>('[data-drop-path]');
-    all.forEach((el) => {
-      el.classList.toggle(
-        s.dropWrong,
-        wrongPath !== null && el.getAttribute('data-drop-path') === wrongPath,
+    // Tray highlight when an in-tree pill is dragged back over the palette.
+    const trayEl = cardRef.current.querySelector<HTMLElement>('.' + s.numTray);
+    if (trayEl) {
+      trayEl.classList.toggle(
+        s.numTrayOver,
+        hoverClass === s.numTray && !!dragSrcRef.current,
       );
-    });
-  }, [wrongPath]);
+    }
+  }, [hoverId, hoverClass]);
 
   const onTreeChange = useCallback((next: Tree) => {
     setBuilt(next);
     setFb(null);
-  }, []);
+    // Path-label edits (reorder/indent/delete) can also yield the
+    // expected tree; revalidate so success fires in those cases too.
+    queueMicrotask(() => {
+      if (treeEqual(next, expected)) {
+        setLocked(true);
+        setFb({
+          kind: 'ok',
+          text: "Correct — List Length emits each branch's count, in place.",
+        });
+        onCorrect();
+      }
+    });
+  }, [expected, onCorrect]);
+
+  // Tray pill: source = tray (no src ref set on pointerdown).
+  const onTrayPointerDown = (e: React.PointerEvent<HTMLElement>, n: number) => {
+    if (locked) return;
+    dragSrcRef.current = null;
+    drag.onPointerDown(e, String(n));
+  };
+
+  // In-tree pill: source = its branch + index (so the drop handler can
+  // remove it from there before appending at the target).
+  const onTreePillPointerDown = (
+    e: React.PointerEvent<HTMLElement>,
+    item: string,
+    path: string,
+    index: number,
+  ) => {
+    if (locked) return;
+    dragSrcRef.current = { path, index };
+    drag.onPointerDown(e, item);
+  };
 
   const panelBody = locked ? (
     <div className={s.panelReveal} key="reveal">
@@ -479,12 +551,18 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
       compact
       flush
       style="inline"
-      pillClass={s.numPill + ' ' + s.slotFilled}
-      pillProps={(path) => ({
+      pillClass={s.numPill + ' ' + s.slotFilled + ' drag'}
+      pillProps={(path, item, index) => ({
         'data-drop-id': dropTargets[path],
         'data-drop-path': path,
+        'data-no-swipe': true,
+        onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+          onTreePillPointerDown(e, item, path, index),
+        onPointerMove: drag.onPointerMove,
+        onPointerUp: drag.onPointerUp,
+        onPointerCancel: drag.onPointerCancel,
       })}
-      dropTargets={slotTargets}
+      dropTargets={dropTargets}
       interactive={{
         onTreeChange,
         allowAddBranch: true,
@@ -498,16 +576,14 @@ function BuildVariant({ input, graph, expected, hint, onCorrect }: BuildProps) {
     <div ref={cardRef}>
       <Canvas input={input} graph={graph} panel={panelBody} />
       <div className={s.sectionLabel}>
-        Shape the tree, then drop a count into each branch
+        Shape the tree, then drop counts into each branch
       </div>
-      <div className={s.numTray}>
+      <div className={s.numTray + ' gh-tray'}>
         {tray.map((n) => (
           <span
             key={n}
             className={'gh-pill drag ' + s.numPill}
-            onPointerDown={(e: React.PointerEvent<HTMLElement>) =>
-              !locked && drag.onPointerDown(e, String(n))
-            }
+            onPointerDown={(e: React.PointerEvent<HTMLElement>) => onTrayPointerDown(e, n)}
             onPointerMove={drag.onPointerMove}
             onPointerUp={drag.onPointerUp}
             onPointerCancel={drag.onPointerCancel}

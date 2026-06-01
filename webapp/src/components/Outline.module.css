@@ -2,91 +2,107 @@
    as the global .gh-* selectors so they can be reused by other components
    (sandbox + mini outlines inside choice tiles) without import gymnastics.
 
-   The interactive-mode controls below are module-scoped because they're
+   The interactive-mode rules below are module-scoped because they're
    strictly opt-in: they only appear when the parent passes the `interactive`
    prop, and nothing outside of Outline.tsx needs to style them. */
 
 .host { display: block; }
 
-/* When interactive controls are present, give each branch row a reserved
-   trailing area so the grip/× live on the same baseline as the path label
-   regardless of how many pills sit on the items row beneath. */
-.interactive :global(.gh-row-folder) {
-  padding-right: 4px;
-}
-
-/* The trailing controls cluster — sits to the right of the path label and
-   pills. `margin-left: auto` pushes it to the row end no matter how wide
-   the path/pills group is. Visible but quiet at rest; the affordances are
-   meant to whisper, not shout. */
-.rowControls {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  padding-left: 6px;
-}
-
-/* Both control buttons share the 24×24 mobile-friendly tap target sizing
-   per the brief. Visually they're 12-14px icons inside a transparent square
-   so the touch area is generous without looking heavy. */
-.gripBtn,
-.deleteBtn {
-  appearance: none;
+/* When the Outline is interactive we need each row to host a swipe-reveal
+   delete action sitting behind it on the right edge, and we want the row
+   itself to be a positioning context for that absolute child. We also
+   forbid the browser's native touch behaviour on these rows so a horizontal
+   swipe doesn't trigger page scroll mid-edit. */
+.interactive :global(.gh-row) {
+  touch-action: pan-y;
   background: transparent;
-  border: 0;
-  padding: 0;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: var(--color-text-quaternary);
-  cursor: pointer;
-  transition: color 120ms ease, background 120ms ease;
+}
+
+.row {
+  /* This class gets added to every row in interactive mode so we have a
+     module-scoped hook for the position+overflow rules that the global
+     .gh-row selector doesn't provide. Keeps the global stylesheet clean. */
+  overflow: visible;
+  will-change: transform;
+}
+
+/* The path label as drag affordance. Without interactive mode this is just
+   the static `{0}` text; with allowReorder the cursor flips to grab and
+   the label becomes the start handle for the path-drag gesture. */
+.pathDraggable {
+  cursor: grab;
   touch-action: none;
+  /* Generous hit area without visual chrome — the label expands its
+     effective tap target via padding while staying flush with the row. */
+  padding: 4px 4px;
+  margin: -4px -4px;
+  border-radius: 4px;
+  transition: background 120ms ease;
+  user-select: none;
 }
-
-.gripBtn:hover,
-.gripBtn:focus-visible {
-  color: var(--color-text-tertiary);
+.pathDraggable:hover {
   background: var(--color-background-secondary);
-  outline: none;
 }
-.gripBtn:active,
-.gripActive {
-  color: var(--color-text-secondary);
-  background: var(--color-background-secondary);
+.pathDraggable:active,
+.pathDragging {
   cursor: grabbing;
+  background: var(--color-background-secondary);
 }
-.gripIcon {
-  width: 12px;
-  height: 16px;
-}
-
-.deleteBtn:hover,
-.deleteBtn:focus-visible {
-  color: var(--color-text-danger);
-  background: var(--color-background-danger);
-  outline: none;
-}
-.closeIcon {
-  width: 12px;
-  height: 12px;
+.pathDragging {
+  /* Lift the dragged row slightly so it reads as "picked up". */
+  box-shadow: 0 4px 12px rgba(20, 18, 12, 0.12);
+  background: var(--color-surface);
 }
 
-/* When the user is mid-drag and hovers another branch, briefly tint that
-   row so the swap target is unambiguous. Subtle — same palette as the
-   pill hover, not the danger/destructive tone of the delete button. */
+/* When the user is mid-drag and hovers another branch (vertical swap
+   target) we tint that row briefly. Subtle — same palette as the existing
+   drop slot hover, not the danger tone of the delete action. */
 .dropTarget {
-  background: var(--color-background-info);
+  background: var(--color-background-info) !important;
   border-radius: 6px;
 }
 
-/* "+ branch" footer — mimics the metrics of a branch row but with quieter
-   styling. Mono font echoes the path labels so it reads as "create a new
-   path entry", not as a generic button. */
+/* Swipe-to-delete action — sits absolutely on the right edge of the row,
+   revealed as the row content slides left under the user's swipe. The
+   row content's own transform creates the reveal; this button is just
+   the bed underneath. */
+.deleteAction {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 80px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-text-danger);
+  color: var(--color-surface);
+  border: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  /* Sit behind the row content, only visible as the row slides off. */
+  z-index: 0;
+  /* Tighten the rounded edge so it matches the row's profile when
+     fully revealed at the row end. */
+  border-radius: 0 6px 6px 0;
+  transform: translateX(80px);
+  transition: transform 200ms cubic-bezier(.2,.8,.2,1);
+}
+/* When the row is in the swiped-open state, the row content carries a
+   `data-swiped="1"` attribute (set from JS) and the delete action slides
+   into view. We avoid keying off `style*="translateX"` so a path-drag
+   gesture (which also sets translate(...)) doesn't accidentally reveal
+   the delete action mid-drag. */
+:global(.gh-row)[data-swiped="1"] .deleteAction {
+  transform: translateX(0);
+}
+
+/* The "+" footer — quietly suggests the affordance without competing
+   with the path labels. Mono font echoes the path labels so it reads
+   as "create a new path entry", not as a generic button. Single `+`
+   glyph, no caption text — gestures cover the rest. */
 .addBranch {
   appearance: none;
   background: transparent;
@@ -95,11 +111,8 @@
   margin-top: 2px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-start;
   color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  line-height: 1.95;
   cursor: pointer;
   border-radius: 4px;
   min-height: 28px;
@@ -115,10 +128,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border: 1px dashed currentColor;
-  border-radius: 3px;
+  border-radius: 4px;
   font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 14px;
   line-height: 1;
 }
