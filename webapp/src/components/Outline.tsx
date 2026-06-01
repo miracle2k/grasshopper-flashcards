@@ -2,7 +2,6 @@ import {
   Fragment,
   forwardRef,
   useCallback,
-  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -536,22 +535,13 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
     setSwipeOffset(0);
   }, []);
 
-  // ---- Tap-outside collapses any open swipe row --------------------------
-  useEffect(() => {
-    if (!swipedPath) return;
-    const onDocPointer = (e: PointerEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (!el) return;
-      // If the click is inside the still-open swiped row, ignore — they
-      // either tapped the delete action (handled separately) or are
-      // intentionally interacting with the row content.
-      if (el.closest(`[data-swipe-path="${swipedPath}"]`)) return;
-      setSwipedPath(null);
-      setSwipeOffset(0);
-    };
-    document.addEventListener('pointerdown', onDocPointer, true);
-    return () => document.removeEventListener('pointerdown', onDocPointer, true);
-  }, [swipedPath]);
+  // (Removed: document-level pointerdown listener that auto-dismissed an
+  // open swipe row on tap-outside. It interacted badly with React's render
+  // timing — the listener could fire from the same gesture stack that just
+  // opened the row, snapping it shut immediately. Dismissal now happens
+  // explicitly: deleting via the action, swiping a DIFFERENT row, or
+  // starting a path-label drag. Swiping right on the still-open row past
+  // zero also closes it via handleBodyMove's clamp.)
 
   const handleDeleteClick = useCallback(
     (path: string) => {
