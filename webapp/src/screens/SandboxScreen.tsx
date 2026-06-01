@@ -110,7 +110,7 @@ export default function SandboxScreen() {
   return (
     <div className={s.wrap}>
       <div className={s.treeBox} ref={treeBoxRef}>
-        <Outline tree={tree} />
+        <Outline tree={tree} flush />
       </div>
       <div className={s.controls}>
         {/* operations on the existing tree */}

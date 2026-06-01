@@ -1,68 +1,55 @@
-/* No card wrapper — content stacks directly on the page background. The
-   tree outline supplies its own visual grouping via its cream backdrop.
-
-   Controls are pinned at the bottom of the viewport (above the tab bar)
-   via position: fixed. The wrap reserves enough bottom padding so the
-   tree never scrolls under the controls. The tree itself remains in the
-   page flow — the page scrollbar handles overflow normally — but the
-   user's perception is that the buttons are always visible. */
+/* Sandbox uses a native-app split: the page/title stay put, controls stay at
+   the bottom, and only the Grasshopper-style canvas scrolls. On phone widths
+   the canvas is edge-to-edge horizontally (like the canvas cards) with only
+   vertical breathing room. */
 .wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 8px 16px;
-  /* leave room for the fixed controls (~96px) + the fixed tab bar (~64px)
-     + safe-bottom. Otherwise the bottom of the tree would hide. */
-  padding-bottom: calc(96px + 64px + var(--safe-bottom) + 12px);
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 4px 0 12px;
   max-width: 560px;
   margin: 0 auto;
   width: 100%;
 }
 
 .treeBox {
-  /* sit at the top; the page handles scroll if the tree grows tall. */
-  min-height: 120px;
-  display: flex;
-  align-items: flex-start;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 14px 14px 16px;
+  background:
+    radial-gradient(circle at 12px 12px, var(--color-border-tertiary) 1px, transparent 1.4px)
+      0 0 / 22px 22px,
+    var(--color-background-secondary);
+  border-top: 1px solid var(--color-border-tertiary);
+  border-bottom: 1px solid var(--color-border-tertiary);
 }
-.treeBox > * { width: 100%; }
+
+.treeBox > * {
+  min-width: max-content;
+}
 
 .controls {
-  position: fixed;
-  left: 0;
-  right: 0;
-  /* sit directly above the tab bar */
-  bottom: calc(56px + var(--safe-bottom));
-  z-index: 30;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  padding: 10px 16px 12px;
-  background: var(--color-surface-translucent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  border-top: 1px solid var(--color-border-tertiary);
-  /* centre the grid the same way the wrap centres above */
-  margin: 0 auto;
-  max-width: 100%;
+  padding: 0 16px;
 }
-.controls::before {
-  /* inner container width-cap so the grid lines up with the wrap on
-     wide viewports */
-  content: '';
-}
+
 @media (min-width: 420px) {
   .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (min-width: 600px) {
-  .controls {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    max-width: 560px;
-    border-radius: var(--border-radius-lg);
+
+@media (min-width: 561px) {
+  .treeBox {
     border: 1px solid var(--color-border-secondary);
-    bottom: calc(56px + var(--safe-bottom) + 12px);
+    border-radius: var(--border-radius-lg);
+    box-shadow: var(--shadow-card);
   }
 }
 
