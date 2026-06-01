@@ -10,7 +10,8 @@ export type Mechanic =
   | 'choose-node'
   | 'place-items'
   | 'place-build'
-  | 'tap-items';
+  | 'tap-items'
+  | 'node-graph';
 
 export type NodeOpName =
   | 'graft'

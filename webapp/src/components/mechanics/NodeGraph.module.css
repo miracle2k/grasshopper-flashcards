@@ -1,0 +1,202 @@
+/* Stage: the tiny Grasshopper canvas. Vertical stack at every viewport because
+   the panel is the focal point and a vertical reading order ("source → op →
+   result") matches both the prompt sentence and the mobile-first constraint.
+   The SVG wire layer sits behind the nodes via an absolute overlay. */
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  padding: 14px 6px 16px;
+  background:
+    radial-gradient(circle at 12px 12px, var(--color-border-tertiary) 1px, transparent 1.4px)
+      0 0 / 22px 22px,
+    var(--color-background-secondary);
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-tertiary);
+  overflow: hidden;
+}
+
+.wires {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+
+.wire {
+  stroke: var(--color-text-tertiary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.7;
+  filter: drop-shadow(0 0.5px 0 var(--color-surface));
+}
+
+/* Generic node frame — source + panel share this look. Rounded-rect with a
+   thin border and a separate header strip; reads as a Grasshopper component
+   without copying GH's full chrome. */
+.node {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-primary);
+  border-radius: 10px;
+  box-shadow: 0 1px 0 rgba(20, 18, 12, 0.04);
+  margin: 0 4px;
+}
+.nodeFrame { align-self: stretch; }
+.panelFrame { align-self: center; min-width: 140px; }
+
+.nodeHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--color-border-tertiary);
+  background: var(--color-background-secondary);
+  border-top-left-radius: 9px;
+  border-top-right-radius: 9px;
+  min-height: 22px;
+}
+.nodeLabel {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+  font-weight: 600;
+}
+
+.nodeBody {
+  padding: 6px 10px 8px;
+}
+
+/* Pin dots — small circular knobs anchored to the node edges. Positioned
+   absolutely so the SVG measurer can pin wires to their exact centres. */
+.pin {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-text-tertiary);
+  display: inline-block;
+  flex: 0 0 8px;
+}
+.pinOut { margin-left: auto; }
+.pinIn { margin-right: auto; }
+
+/* The Source node's output pin needs to sit on the right edge of the header,
+   visually punching through the border so the wire feels connected. */
+.nodeHeader .pinOut {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.nodeHeader .pinIn {
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Operator (List Length) — the educational anchor. Compact horizontal pill,
+   centred under the source, with input pin on its left edge and output pin
+   on its right. The tiny "L" tag echoes Grasshopper's component icon badge. */
+.opWrap {
+  position: relative;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+}
+.opWrap .pinIn {
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.opWrap .pinOut {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.op {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--color-background-warning);
+  color: var(--color-text-warning);
+  border: 1px solid color-mix(in srgb, var(--color-text-warning) 35%, transparent);
+  border-radius: 8px;
+  padding: 6px 12px 6px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgba(20, 18, 12, 0.05);
+}
+.opLabel {
+  letter-spacing: 0.01em;
+}
+.opSub {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-warning);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--color-text-warning) 30%, transparent);
+}
+
+/* Panel — small LCD-ish frame. Smaller than the source node because it
+   only ever holds a single integer (or `?`). */
+.panelBody {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--color-border-tertiary) 60%, transparent) 5px 6px
+    ),
+    var(--color-background);
+  border-bottom-left-radius: 9px;
+  border-bottom-right-radius: 9px;
+}
+.panelUnknown {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--color-text-quaternary);
+  line-height: 1;
+}
+.panelAnswer {
+  font-family: var(--font-mono);
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--color-text-success);
+  line-height: 1;
+  animation: panelPop 360ms cubic-bezier(.2, .8, .2, 1.05);
+}
+
+@keyframes panelPop {
+  0%   { transform: scale(0.6); opacity: 0; }
+  60%  { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+/* At wider viewports we still keep vertical — the card content is capped at
+   560px so horizontal would just spread three small nodes thin. But we do
+   widen the panel slightly so the success digit has more breathing room. */
+@media (min-width: 561px) {
+  .panelFrame { min-width: 180px; }
+}

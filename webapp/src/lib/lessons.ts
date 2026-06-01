@@ -400,15 +400,16 @@ export const LESSONS: Lesson[] = [
     id: 'L26',
     tier: 1,
     topic: 'lists',
-    mechanic: 'multiple-choice',
-    title: 'Total items across all branches',
-    prompt: 'How many items are in this tree in total?',
+    mechanic: 'node-graph',
+    title: 'List Length',
+    prompt:
+      'A <strong>List Length</strong> node counts how many items pass through it. What number lights up on the panel?',
     tree: { '{0}': ['a', 'b'], '{1}': ['c', 'd', 'e'], '{2}': ['f'] },
     choices: [
       { label: '3', ok: false, fb: '3 is the branch count, not the item count.' },
       { label: '5', ok: false, fb: 'Recount — there are pills you may have missed.' },
-      { label: '6', ok: true, fb: 'Right. 2 + 3 + 1 = 6 items across the three branches.' },
-      { label: '9', ok: false, fb: 'Closer to a sum-of-squares — not what was asked.' },
+      { label: '6', ok: true, fb: 'Right. 2 + 3 + 1 = 6 items flow through List Length.' },
+      { label: '9', ok: false, fb: 'Closer to a sum-of-squares — not what List Length does.' },
     ],
     cols: 4,
     generate: () => {
@@ -434,7 +435,7 @@ export const LESSONS: Lesson[] = [
         if (distractors.length === 3) break;
       }
       const choices = shuffle([
-        { label: String(total), ok: true, fb: `Right. ${sumExpr} = ${total} items across the ${branchCount} branches.` },
+        { label: String(total), ok: true, fb: `Right. ${sumExpr} = ${total} items flow through List Length.` },
         ...distractors.map((d) => ({ label: String(d.n), ok: false, fb: d.fb })),
       ]);
       return { tree, input: tree, choices };

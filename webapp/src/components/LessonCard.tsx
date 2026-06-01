@@ -7,6 +7,7 @@ import ChooseNode from './mechanics/ChooseNode';
 import PlaceItems from './mechanics/PlaceItems';
 import PlaceBuild from './mechanics/PlaceBuild';
 import TapItems from './mechanics/TapItems';
+import NodeGraph from './mechanics/NodeGraph';
 
 type Props = {
   lesson: Lesson;
@@ -128,6 +129,17 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           prompt={L.prompt}
           input={L.input || L.tree || {}}
           correctIndices={L.correctIndices || {}}
+          hint={L.hint}
+          onCorrect={onCorrect}
+        />
+      );
+    case 'node-graph':
+      return (
+        <NodeGraph
+          prompt={L.prompt}
+          tree={L.tree}
+          choices={L.choices || []}
+          cols={L.cols}
           hint={L.hint}
           onCorrect={onCorrect}
         />
