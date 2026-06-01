@@ -9,7 +9,7 @@ const TAB_TITLES: Record<TabId, string> = {
   sandbox: 'Sandbox',
 };
 
-const STORAGE_KEY = 'gh-flashbards.tab';
+const STORAGE_KEY = 'gh-flashcards.tab';
 
 export default function App() {
   const [tab, setTab] = useState<TabId>(() => {

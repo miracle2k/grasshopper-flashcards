@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Grasshopper Flashbards — Idea Lab</title>
+<title>Grasshopper Flashcards — Idea Lab</title>
 <style>
   :root {
     /* design tokens — modeled on the reference style */
@@ -821,7 +821,7 @@
 <div class="app">
 
 <header class="top">
-  <h1>Grasshopper Flashbards · Idea Lab</h1>
+  <h1>Grasshopper Flashcards · Idea Lab</h1>
   <div class="sub">A scratch surface for teaching trees, lists, graft, flatten, matching — pick a card and see how it feels.</div>
 </header>
 
@@ -953,7 +953,7 @@
     <h2>What's still wishful</h2>
     <ul>
       <li>FLIP animation between tree states (here for sandbox, not yet on every card).</li>
-      <li>Lesson progression / spaced repetition layer — flashbard-style.</li>
+      <li>Lesson progression / spaced repetition layer — flashcard-style.</li>
       <li>Better mobile drag feedback when pills must travel between zones.</li>
     </ul>
   </div>
@@ -963,7 +963,7 @@
 
 <script>
 /* ============================================================
-   GRASSHOPPER FLASHBARDS — IDEA LAB
+   GRASSHOPPER FLASHCARDS — IDEA LAB
    Single-file exploration; turns into Vite + React later.
    ============================================================ */
 
@@ -976,7 +976,7 @@ const ICON_FOLDER_OPEN = `<svg class="folder" viewBox="0 0 24 24" fill="none" st
  *                     than their folder. Scales better at depth and matches
  *                     the user's preferred reference design.
  * 'inline' (legacy):  pills hang on the same line as the folder label. */
-const OUTLINE_STYLE_KEY = 'gh-flashbards.outlineStyle';
+const OUTLINE_STYLE_KEY = 'gh-flashcards.outlineStyle';
 let outlineStyle = (() => {
   try {
     const v = localStorage.getItem(OUTLINE_STYLE_KEY);

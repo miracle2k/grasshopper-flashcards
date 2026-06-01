@@ -1,4 +1,4 @@
-# Grasshopper Flashbards — webapp
+# Grasshopper Flashcards — webapp
 
 Production iOS-styled distillation of `ideas.html`. Two tabs:
 
