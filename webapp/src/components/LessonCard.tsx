@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import s from './LessonCard.module.css';
-import type { Lesson } from '../types';
+import type { GeneratedPayload, Lesson } from '../types';
 import MultipleChoice from './mechanics/MultipleChoice';
 import PredictOutput from './mechanics/PredictOutput';
 import ChooseNode from './mechanics/ChooseNode';
@@ -9,11 +9,28 @@ import PlaceBuild from './mechanics/PlaceBuild';
 import TapItems from './mechanics/TapItems';
 import NodeGraph from './mechanics/NodeGraph';
 import { allowedVariantIndices, useAnswerModes } from '../lib/answerModes';
+import { computeCardDifficulty, type LevelId } from '../lib/difficulty';
+
+export type ResolveResult = {
+  /** Computed difficulty level (1..5) of the card the user just answered. */
+  level: LevelId;
+  /** True if the user solved it without any wrong attempts.
+   *  Build-style mechanics that don't surface wrong moves report `true`. */
+  firstTry: boolean;
+};
 
 type Props = {
   lesson: Lesson;
-  variantIndex?: number; // optional override; otherwise random
-  onCorrect: () => void;
+  /** Pin a variant index. -1 means "use base lesson". Random otherwise. */
+  variantIndex?: number;
+  /** Pre-generated payload (when the parent wants control over what gets
+   *  shown — e.g. QuizScreen pre-classifies the card by difficulty before
+   *  mounting). When null/undefined and the lesson has a generator, we
+   *  invoke it ourselves at mount. */
+  payload?: GeneratedPayload | null;
+  /** Fired when the user fully solves the card. Replaces the old onCorrect:
+   *  carries the computed difficulty level plus whether the solve was clean. */
+  onResolve: (result: ResolveResult) => void;
 };
 
 /**
@@ -27,7 +44,7 @@ type Props = {
  * if there's a generator we prefer it (Quiz drills "the same rule, new input");
  * if there's no generator we fall back to the hand-picked example.
  */
-export default function LessonCard({ lesson, variantIndex, onCorrect }: Props) {
+export default function LessonCard({ lesson, variantIndex, payload, onResolve }: Props) {
   const modes = useAnswerModes();
 
   // Pick a variant: random per mount unless caller pinned one.
@@ -47,11 +64,14 @@ export default function LessonCard({ lesson, variantIndex, onCorrect }: Props) {
     return realIndices[Math.floor(Math.random() * realIndices.length)];
   });
 
-  // Memoise the generator output for this card-mount.
-  const generated = useMemo(() => {
+  // Memoise the generator output for this card-mount. If the parent
+  // supplied a payload, use that directly (this is how QuizScreen keeps
+  // its pre-classification stable with what the user ends up seeing).
+  const generated = useMemo<GeneratedPayload | null>(() => {
+    if (payload !== undefined && payload !== null) return payload;
     if (!lesson.generate) return null;
     return lesson.generate();
-  }, [lesson]);
+  }, [lesson, payload]);
 
   // Effective lesson = base + variant override + generated payload.
   // Variants might override `mechanic`, `prompt`, `goal`, etc.
@@ -66,17 +86,30 @@ export default function LessonCard({ lesson, variantIndex, onCorrect }: Props) {
     return merged;
   }, [lesson, chosenVariant, generated]);
 
+  const level = useMemo(() => computeCardDifficulty(eff), [eff]);
+
+  // First-try tracking: each mechanic call to onWrong flips the ref. The
+  // ref (not state) so flipping it mid-resolve doesn't re-render and race
+  // with the success-path firing onCorrect on the same tick.
+  const wrongedRef = useRef(false);
+  const handleWrong = useCallback(() => {
+    wrongedRef.current = true;
+  }, []);
+  const handleCorrect = useCallback(() => {
+    onResolve({ level, firstTry: !wrongedRef.current });
+  }, [level, onResolve]);
+
   return (
     <div className={s.card}>
       <div className={s.head}>
         <div className={s.title}>{eff.title}</div>
       </div>
-      {renderMechanic(eff, onCorrect)}
+      {renderMechanic(eff, handleCorrect, handleWrong)}
     </div>
   );
 }
 
-function renderMechanic(L: Lesson, onCorrect: () => void) {
+function renderMechanic(L: Lesson, onCorrect: () => void, onWrong: () => void) {
   switch (L.mechanic) {
     case 'multiple-choice':
     case 'recognise-shape':
@@ -89,9 +122,9 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           rightTree={L.rightTree}
           choices={L.choices || []}
           cols={L.cols}
-          hint={L.hint}
           reveal={L.reveal}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       );
     case 'predict-output':
@@ -100,9 +133,9 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           prompt={L.prompt}
           input={L.input || {}}
           options={L.options || []}
-          hint={L.hint}
           reveal={L.reveal}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       );
     case 'choose-node':
@@ -113,8 +146,8 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           after={L.after || {}}
           answer={L.answer || ''}
           feedback={L.feedback || {}}
-          hint={L.hint}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       );
     case 'place-items':
@@ -123,7 +156,6 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           prompt={L.prompt}
           input={L.input || {}}
           branches={L.branches || []}
-          hint={L.hint}
           onCorrect={onCorrect}
         />
       );
@@ -133,7 +165,6 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           prompt={L.prompt}
           input={L.input || {}}
           goal={L.goal || 'graft'}
-          hint={L.hint}
           onCorrect={onCorrect}
         />
       );
@@ -143,8 +174,8 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           prompt={L.prompt}
           input={L.input || L.tree || {}}
           correctIndices={L.correctIndices || {}}
-          hint={L.hint}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       );
     case 'node-graph':
@@ -156,8 +187,8 @@ function renderMechanic(L: Lesson, onCorrect: () => void) {
           graph={L.graph || { op: 'list-length' }}
           mode={L.mode || 'pick'}
           treeOptions={L.treeOptions}
-          hint={L.hint}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       );
     default:

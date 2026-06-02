@@ -13,13 +13,14 @@ type Props = {
   rightTree?: Tree;
   choices: Choice[];
   cols?: number;
-  hint?: string;
   /** Optional reveal-on-resolve hint: when set and the user picks correctly,
    *  the `tree` outline morphs into the post-operation outline via a brief
    *  FLIP-flavour transition. Ignored when there is no `tree` (e.g. matching
    *  lessons that render leftTree/rightTree only). */
   reveal?: RevealHint;
   onCorrect: () => void;
+  /** Fires once per wrong pick — used by LessonCard to flag "not first-try". */
+  onWrong?: () => void;
 };
 
 export default function MultipleChoice({
@@ -29,9 +30,9 @@ export default function MultipleChoice({
   rightTree,
   choices,
   cols = 2,
-  hint,
   reveal,
   onCorrect,
+  onWrong,
 }: Props) {
   const [fb, setFb] = useState<FeedbackState>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -59,6 +60,7 @@ export default function MultipleChoice({
     } else {
       setPicked((p) => new Set(p).add(i));
       setFb({ kind: 'bad', text: c.fb });
+      onWrong?.();
     }
   };
 
@@ -114,7 +116,6 @@ export default function MultipleChoice({
           );
         })}
       </div>
-      {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </>
   );

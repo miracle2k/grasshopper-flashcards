@@ -9,7 +9,6 @@ type Props = {
   prompt?: string;
   input: Tree;
   branches: PlaceBranch[];
-  hint?: string;
   onCorrect: () => void;
 };
 
@@ -28,7 +27,7 @@ type Props = {
 
 const INPUT_ZONE_CLASS = 'gh-input-zone';
 
-export default function PlaceItems({ prompt, input, branches, hint, onCorrect }: Props) {
+export default function PlaceItems({ prompt, input, branches, onCorrect }: Props) {
   // Source items, flattened in input order. Each is consumed exactly once.
   const sourceItems = useMemo(() => Object.values(input).flat(), [input]);
 
@@ -226,7 +225,6 @@ export default function PlaceItems({ prompt, input, branches, hint, onCorrect }:
               }
         }
       />
-      {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </div>
   );

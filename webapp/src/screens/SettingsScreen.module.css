@@ -131,3 +131,177 @@
 .switchOn .switchThumb {
   transform: translateX(20px);
 }
+
+/* ============================================================== */
+/* Difficulty visualization                                       */
+/* ============================================================== */
+
+/* One row per level — stacks: title + status chip on top, progress
+   bar in the middle, attempts meta on the bottom. The frontier row
+   gets a soft tinted background so the user's current focus reads at
+   a glance without needing to read the chip. */
+.levelRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  transition: background 200ms ease;
+}
+.levelRow:not(:last-child) {
+  border-bottom: 1px solid var(--color-border-tertiary);
+}
+
+.levelFocus {
+  background: color-mix(in srgb, var(--color-tabbar-active) 7%, transparent);
+}
+
+.levelLocked {
+  opacity: 0.5;
+}
+
+.levelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.levelTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.levelNum {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.levelName {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.statusChip {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: var(--color-text-secondary);
+  background: var(--color-background-secondary);
+}
+.chip_focus {
+  color: #ffffff;
+  background: var(--color-tabbar-active);
+}
+.chip_mastered {
+  color: var(--color-text-success);
+  background: var(--color-background-success);
+  border-color: color-mix(in srgb, var(--color-text-success) 25%, transparent);
+}
+.chip_challenge {
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-tabbar-active) 15%, transparent);
+  border-color: color-mix(in srgb, var(--color-tabbar-active) 25%, transparent);
+}
+.chip_locked {
+  color: var(--color-text-tertiary);
+}
+
+/* The bar — a thin pill track with a colour-coded fill. The fill
+   width is the rolling-window success rate. Fill colour reflects the
+   status: green when mastered, blue at the frontier, paler blue
+   when challenging, neutral when locked. */
+.levelBar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-quaternary) 25%, transparent);
+  overflow: hidden;
+}
+.levelFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  transition: width 360ms cubic-bezier(.2, .8, .2, 1), background 200ms ease;
+}
+.levelFill_focus {
+  background: var(--color-tabbar-active);
+}
+.levelFill_mastered {
+  background: var(--color-text-success);
+}
+.levelFill_challenge {
+  background: color-mix(in srgb, var(--color-tabbar-active) 60%, transparent);
+}
+.levelFill_locked {
+  background: var(--color-text-quaternary);
+}
+
+.levelMeta {
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.levelMetaSep {
+  opacity: 0.5;
+}
+
+/* ============================================================== */
+/* Reset row                                                       */
+/* ============================================================== */
+.linkRow {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 12px 16px;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-text-danger, #ff3b30);
+  cursor: pointer;
+  outline: none;
+}
+.linkRow:active {
+  background: var(--color-background-secondary);
+}
+
+.confirmRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.confirmActions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.cancelBtn,
+.dangerBtn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-secondary);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.dangerBtn {
+  background: var(--color-text-danger, #ff3b30);
+  border-color: var(--color-text-danger, #ff3b30);
+  color: #ffffff;
+}

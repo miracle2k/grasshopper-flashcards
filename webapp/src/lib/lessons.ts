@@ -2,6 +2,23 @@ import type { GeneratedPayload, Lesson, Tree } from '../types';
 import { NODES } from './nodes';
 import { inputGens, randInt, shuffle } from './inputGens';
 import { genChooseNode, genPredict } from './generators';
+import { makeNodeOpVariantMatrix } from './nodeOpVariants';
+
+/** Pull only the combined-modifier variants out of the full matrix —
+ *  used to append harder configs to lessons that already hand-crafted the
+ *  simpler single-mod variants with bespoke prompts. */
+function combinedModVariants(
+  op: import('../types').NodeGraphOp,
+  opLabel: string,
+  opts?: import('./nodeOpVariants').NodeOpVariantMatrixOpts,
+): Array<Partial<Lesson> & { label: string }> {
+  return makeNodeOpVariantMatrix(op, opLabel, opts).filter((v) => {
+    const g = v.graph;
+    if (!g) return false;
+    if (!('inputMod' in g)) return false;
+    return g.inputMod != null && g.outputMod != null;
+  });
+}
 
 /**
  * Ported lesson registry. Excludes:
@@ -109,6 +126,12 @@ export const LESSONS: Lesson[] = [
         prompt: 'Reverse runs per branch, then its output pin grafts the result. Build the output.',
         hint: 'Reverse items inside each branch first; then each output item gets its own child branch.',
       },
+      // Combined-modifier variants — both pins set. Generated from the
+      // shared matrix so every node-op can pick up the same combos with
+      // one line. Build mode included so the user gets to construct the
+      // gnarlier compositions too — these land in the higher difficulty
+      // buckets via `computeCardDifficulty`'s modifierPoints sum.
+      ...combinedModVariants('reverse', 'Reverse', { combinedBuild: true }),
     ],
   },
 
@@ -490,6 +513,11 @@ export const LESSONS: Lesson[] = [
       // Flatten applied to the OUTPUT pin: List Length still counts each
       // branch, then the F gathers those counts into a single branch.
       { label: 'Flatten on output · pick', graph: { op: 'list-length', outputMod: 'flatten' }, mode: 'pick' },
+      // Combined-modifier variants. Both pins set at once — the user has to
+      // reason about flatten/graft on input first, then List Length counts,
+      // then flatten/graft on output. These land in the higher difficulty
+      // buckets automatically.
+      ...combinedModVariants('list-length', 'List Length', { combinedBuild: true }),
     ],
   },
   {

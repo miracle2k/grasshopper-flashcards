@@ -5,6 +5,7 @@ import QuizScreen from './screens/QuizScreen';
 import SandboxScreen from './screens/SandboxScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import { AnswerModesProvider } from './lib/answerModes';
+import { ProgressProvider } from './lib/progress';
 
 const TAB_TITLES: Record<TabId, string> = {
   quiz: 'Cards',
@@ -48,6 +49,7 @@ export default function App() {
 
   return (
     <AnswerModesProvider>
+      <ProgressProvider>
       <div className={s.app}>
         <div className={s.statusSafe} />
         <div ref={scrollRef} className={s.scroll + (tab === 'sandbox' ? ' ' + s.sandboxScroll : '')}>
@@ -65,6 +67,7 @@ export default function App() {
         </div>
         <TabBar active={tab} onChange={setTab} />
       </div>
+      </ProgressProvider>
     </AnswerModesProvider>
   );
 }

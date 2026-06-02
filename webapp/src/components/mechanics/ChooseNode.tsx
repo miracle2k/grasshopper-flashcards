@@ -13,8 +13,8 @@ type Props = {
   options?: string[];
   answer: string;
   feedback: Record<string, string>;
-  hint?: string;
   onCorrect: () => void;
+  onWrong?: () => void;
 };
 
 export default function ChooseNode({
@@ -24,8 +24,8 @@ export default function ChooseNode({
   options,
   answer,
   feedback,
-  hint,
   onCorrect,
+  onWrong,
 }: Props) {
   // Default to the union of (answer, common ops) so generated cards still
   // present three distractors when the lesson didn't pin them.
@@ -54,6 +54,7 @@ export default function ChooseNode({
     } else {
       setPicked((p) => new Set(p).add(name));
       setFb({ kind: 'bad', text: feedback[name] || '' });
+      onWrong?.();
     }
   };
 
@@ -90,7 +91,6 @@ export default function ChooseNode({
           );
         })}
       </div>
-      {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </>
   );

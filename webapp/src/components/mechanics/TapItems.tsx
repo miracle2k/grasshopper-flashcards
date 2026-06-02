@@ -8,8 +8,8 @@ type Props = {
   prompt?: string;
   input: Tree;
   correctIndices: Record<string, number[]>;
-  hint?: string;
   onCorrect: () => void;
+  onWrong?: () => void;
 };
 
 // Stable key for a single pill click.
@@ -17,7 +17,7 @@ function key(path: string, i: number) {
   return path + '#' + i;
 }
 
-export default function TapItems({ prompt, input, correctIndices, hint, onCorrect }: Props) {
+export default function TapItems({ prompt, input, correctIndices, onCorrect, onWrong }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
@@ -56,6 +56,7 @@ export default function TapItems({ prompt, input, correctIndices, hint, onCorrec
       if (missing) parts.push(`${missing} missing`);
       if (extra) parts.push(`${extra} extra`);
       setFb({ kind: 'bad', text: `Not quite — ${parts.join(' and ')}.` });
+      onWrong?.();
     }
   };
 
@@ -78,7 +79,6 @@ export default function TapItems({ prompt, input, correctIndices, hint, onCorrec
       <button className={s.checkBtn} onClick={check} disabled={locked}>
         Check selection
       </button>
-      {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </>
   );

@@ -10,15 +10,15 @@ type Props = {
   prompt?: string;
   input: Tree;
   options: TreeOption[];
-  hint?: string;
   /** Optional reveal-on-resolve hint: when set and the user picks correctly,
    *  the input outline morphs into the post-operation outline via a brief
    *  FLIP-flavour transition. */
   reveal?: RevealHint;
   onCorrect: () => void;
+  onWrong?: () => void;
 };
 
-export default function PredictOutput({ prompt, input, options, hint, reveal, onCorrect }: Props) {
+export default function PredictOutput({ prompt, input, options, reveal, onCorrect, onWrong }: Props) {
   const [fb, setFb] = useState<FeedbackState>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [locked, setLocked] = useState(false);
@@ -53,6 +53,7 @@ export default function PredictOutput({ prompt, input, options, hint, reveal, on
     } else {
       setPicked((p) => new Set(p).add(i));
       setFb({ kind: 'bad', text: opt.fb });
+      onWrong?.();
     }
   };
 
@@ -95,7 +96,6 @@ export default function PredictOutput({ prompt, input, options, hint, reveal, on
           );
         })}
       </div>
-      {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </>
   );

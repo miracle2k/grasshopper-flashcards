@@ -26,8 +26,8 @@ type Props = {
   mode: NodeGraphMode;
   /** Pick mode only: override the registry-generated candidate options. */
   treeOptions?: TreeOption[];
-  hint?: string;
   onCorrect: () => void;
+  onWrong?: () => void;
 };
 
 /** Apply a pin modifier (or no-op if null). */
@@ -108,8 +108,8 @@ export default function NodeGraph({
   graph,
   mode,
   treeOptions,
-  hint,
   onCorrect,
+  onWrong,
 }: Props) {
   const { trees, pins } = useMemo(
     () => resolveInputs(graph, input, inputTrees),
@@ -127,7 +127,6 @@ export default function NodeGraph({
           pins={pins}
           graph={graph}
           expected={expected}
-          hint={hint}
           onCorrect={onCorrect}
         />
       ) : (
@@ -137,8 +136,8 @@ export default function NodeGraph({
           graph={graph}
           expected={expected}
           options={treeOptions}
-          hint={hint}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       )}
     </>
@@ -422,11 +421,11 @@ type PickProps = {
   graph: NodeGraphConfig;
   expected: Tree;
   options?: TreeOption[];
-  hint?: string;
   onCorrect: () => void;
+  onWrong?: () => void;
 };
 
-function PickVariant({ trees, pins, graph, expected, options, hint, onCorrect }: PickProps) {
+function PickVariant({ trees, pins, graph, expected, options, onCorrect, onWrong }: PickProps) {
   const [fb, setFb] = useState<FeedbackState>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [locked, setLocked] = useState(false);
@@ -461,6 +460,7 @@ function PickVariant({ trees, pins, graph, expected, options, hint, onCorrect }:
     } else {
       setPicked((p) => new Set(p).add(i));
       setFb({ kind: 'bad', text: opt.fb });
+      onWrong?.();
     }
   };
 
@@ -497,7 +497,6 @@ function PickVariant({ trees, pins, graph, expected, options, hint, onCorrect }:
           );
         })}
       </div>
-      {hint && <div className={ms.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </>
   );
@@ -539,7 +538,6 @@ type BuildProps = {
   pins: NodeGraphInput[];
   graph: NodeGraphConfig;
   expected: Tree;
-  hint?: string;
   onCorrect: () => void;
 };
 
@@ -566,7 +564,7 @@ type BuildProps = {
  * lessons all use pick mode. The build UI consumes `trees[0]` for tray
  * derivation, which matches the legacy single-input path.
  */
-function BuildVariant({ trees, pins, graph, expected, hint, onCorrect }: BuildProps) {
+function BuildVariant({ trees, pins, graph, expected, onCorrect }: BuildProps) {
   const input = trees[0] ?? {};
   // Tray contents: depends on the op's domain.
   //  - List Length emits numeric counts → show a number palette {0..N}.
@@ -831,7 +829,6 @@ function BuildVariant({ trees, pins, graph, expected, hint, onCorrect }: BuildPr
           </span>
         ))}
       </div>
-      {hint && <div className={ms.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </div>
   );

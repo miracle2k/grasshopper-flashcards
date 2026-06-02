@@ -10,7 +10,6 @@ type Props = {
   prompt?: string;
   input: Tree;
   goal: PlaceBuildGoal;
-  hint?: string;
   onCorrect: () => void;
 };
 
@@ -80,7 +79,7 @@ function expectedTreeFor(goal: PlaceBuildGoal, input: Tree): Tree {
   return { '{0}': items };
 }
 
-export default function PlaceBuild({ prompt, input, goal, hint, onCorrect }: Props) {
+export default function PlaceBuild({ prompt, input, goal, onCorrect }: Props) {
   const labels = GOAL_FB[goal];
   const sourceItems = useMemo(() => Object.values(input).flat(), [input]);
   const expected = useMemo(() => expectedTreeFor(goal, input), [goal, input]);
@@ -334,7 +333,6 @@ export default function PlaceBuild({ prompt, input, goal, hint, onCorrect }: Pro
           </svg>
         </div>
       </div>
-      {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </div>
   );
