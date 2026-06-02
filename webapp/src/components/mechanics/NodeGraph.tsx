@@ -344,26 +344,43 @@ function PinModBadge({ mod, side }: { mod: PinModifier; side: 'in' | 'out' }) {
 
 /**
  * Hand-drawn "flatten" / "graft" annotation pointing at the pin-modifier
- * badge from above. The pin-mod glyph alone is easy to miss; the
- * sketched word + arrow gives a learner a louder cue without competing
- * with the operator name.
+ * badge. The badge glyph alone is easy to miss; the sketched word + arrow
+ * gives a learner a louder cue without competing with the operator name.
  *
- * Mirrors itself for the output side: label and curve flip so the arrow
- * still terminates on the badge. Layout-wise the annotation is
- * absolutely-positioned inside .op (the same flex container that holds
- * the badge), so it tracks the badge automatically — no measure pass.
+ * Layout strategy: word and arrow are SIBLINGS of the badge inside .op
+ * (its position-relative box), each absolutely positioned with explicit
+ * coordinates so the arrowhead lands exactly on the badge. We deliberately
+ * don't use a flex/centred wrapper — that ties the arrow's landing point
+ * to the word's text width, which is what caused earlier off-target hits
+ * with "flatten" vs "graft" (different word widths shifted the arrow).
  *
- * pointer-events: none in the CSS so it never intercepts clicks.
+ * Coordinate math (relative to .op's content-box left/right edges):
+ *   - badge sits at .op-x = 12 (padding-left) + 11 (half badge) = 23
+ *     from the appropriate edge.
+ *   - SVG is 44px wide, 28px tall, arrowhead anchored at SVG-y=22.
+ *     Input variant has arrowhead at SVG-x=30 (curve goes left → right,
+ *     so the word sits at the LEFT outside of the pill); positioning the
+ *     SVG at left:-7 puts arrowhead at .op-x = -7 + 30 = 23. ✓
+ *     Output variant mirrors: arrowhead at SVG-x=14, positioned at
+ *     right:-7 puts arrowhead at .op-right - (-7 + 44 - 14) = .op-right
+ *     - 23 = the output badge centre. ✓
+ *
+ * pointer-events: none so it never intercepts clicks.
  */
 function PinModAnnotation({ mod, side }: { mod: PinModifier; side: 'in' | 'out' }) {
   if (!mod) return null;
   const word = mod === 'flatten' ? 'flatten' : 'graft';
-  const cls = s.modAnnotation + ' ' + (side === 'in' ? s.modAnnotationIn : s.modAnnotationOut);
+  const wordCls =
+    s.modWord + ' ' + (side === 'in' ? s.modWordIn : s.modWordOut);
+  const arrowCls =
+    s.modArrow + ' ' + (side === 'in' ? s.modArrowIn : s.modArrowOut);
   return (
-    <span className={cls} aria-hidden="true">
-      <span className={s.modWord}>{word}</span>
+    <>
+      <span className={wordCls} aria-hidden="true">
+        {word}
+      </span>
       <svg
-        className={s.modArrow}
+        className={arrowCls}
         viewBox="0 0 44 28"
         width="44"
         height="28"
@@ -372,22 +389,24 @@ function PinModAnnotation({ mod, side }: { mod: PinModifier; side: 'in' | 'out' 
         strokeWidth="1.4"
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden="true"
       >
-        {/* Two curves and an arrowhead. The path is flipped horizontally
-            for the output side so the head still lands on the badge. */}
+        {/* Two curves and an arrowhead. Input side: the word sits OUTSIDE
+            the pill on the left, so the curve enters at upper-left of the
+            SVG and the arrowhead lands at lower-right. Output side mirrors. */}
         {side === 'in' ? (
-          <>
-            <path d="M 36 2 C 30 4, 22 8, 14 22" />
-            <path d="M 9 17 L 14 22 L 19 18" />
-          </>
-        ) : (
           <>
             <path d="M 8 2 C 14 4, 22 8, 30 22" />
             <path d="M 25 18 L 30 22 L 35 17" />
           </>
+        ) : (
+          <>
+            <path d="M 36 2 C 30 4, 22 8, 14 22" />
+            <path d="M 9 17 L 14 22 L 19 18" />
+          </>
         )}
       </svg>
-    </span>
+    </>
   );
 }
 

@@ -132,15 +132,16 @@
 }
 
 /* Keep draggable item tiles visually identical whether they live in the
-   workflow canvas or in the answer tray below it. */
+   workflow canvas or in the answer tray below it, without letting source
+   outlines balloon into large square blocks. */
 .stage :global(.gh-pill),
 .numTray .numPill {
-  min-width: 42px;
-  min-height: 38px;
+  min-width: 30px;
+  min-height: 24px;
   justify-content: center;
-  padding: 0 12px;
-  border-radius: 7px;
-  font-size: 16px;
+  padding: 1px 9px;
+  border-radius: 5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -279,61 +280,64 @@
   flex: 0 0 22px;
 }
 
-/* Hand-drawn "flatten" / "graft" annotation pointing at the badge. The
-   .op pill is the positioning ancestor (position: relative below); the
-   annotation lives above the pill in its own absolute box. We don't
-   measure DOM positions — instead, the annotation pins itself to the
-   pill's left edge (for inputMod) or right edge (for outputMod), and
-   the SVG arrow's tip is sized to land roughly over the badge centre
-   (~11 px in from the pill's edge — same as the badge's centre offset
-   given its 22 px width + the .op pill's 12 px horizontal padding). */
+/* Hand-drawn "flatten"/"graft" annotation. Two siblings of the badge
+   inside .op — a word and an SVG arrow — each absolutely positioned at
+   coordinates derived from the badge geometry, NOT from the word's
+   text width (the previous flex-centred wrapper drifted with word
+   length, which is why "flatten" and "graft" landed in different spots).
+
+   Geometry (.op padding is 6 12, badge is 22 wide, so badge centre is
+   ~23 px in from the modified edge):
+     Input arrow:  SVG positioned at left: -7. Arrowhead at SVG-x=30
+                   lands at .op-x = -7 + 30 = 23. ✓
+     Output arrow: SVG positioned at right: -7. Arrowhead at SVG-x=14
+                   lands at .op-right - (44 - 14 + 7) = .op-right - 23. ✓
+   Word sits above the curve's tail, OUTSIDE the pill on the appropriate
+   side (so the arrow can be seen curving inward to the badge). */
 .op {
-  /* Already exists higher up — re-declaring here just to document the
-     fact that the annotation children need it. (CSS modules merge; the
-     existing .op block above will satisfy positioning either way.) */
   position: relative;
 }
-.modAnnotation {
-  position: absolute;
-  top: -20px;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-  color: var(--color-text-warning);
-  /* Tilt very slightly so the label reads as hand-jotted, not aligned. */
-  transform: rotate(-3deg);
-  transform-origin: center bottom;
-}
-.modAnnotation:where(.modAnnotationOut) {
-  transform: rotate(3deg);
-}
-.modAnnotationIn {
-  /* Badge centre is ~23px from the pill edge. With the handwritten word
-     widening the annotation box, a small positive inset puts the SVG
-     arrowhead directly over the arrow glyph instead of the input pin. */
-  left: 5px;
-}
-.modAnnotationOut {
-  right: 5px;
-}
 .modWord {
+  position: absolute;
+  top: -30px;
   font-family: 'Caveat', 'Bradley Hand', 'Comic Sans MS', cursive;
   font-weight: 600;
   font-size: 17px;
   line-height: 1;
   letter-spacing: 0.01em;
-  /* Solid backdrop so the word stays legible even if it overlaps a
-     wire underneath. Same canvas colour as the stage background. */
+  color: var(--color-text-warning);
   background: color-mix(in srgb, var(--color-background-secondary) 92%, transparent);
-  padding: 0 4px;
+  padding: 1px 5px 0;
   border-radius: 3px;
-  margin-bottom: -2px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.modWordIn {
+  /* Word sits outside the pill on the LEFT, slightly tilted so it reads
+     as jotted. The arrow curves from below this word down-right to the
+     input badge. */
+  left: -28px;
+  transform: rotate(-4deg);
+  transform-origin: bottom right;
+}
+.modWordOut {
+  right: -28px;
+  transform: rotate(4deg);
+  transform-origin: bottom left;
 }
 .modArrow {
-  display: block;
+  position: absolute;
+  /* Vertical anchor: arrowhead at SVG-y=22 should land near the badge's
+     top edge (.op-y ≈ 6, the padding-top). top: -16 puts SVG-y=22 at
+     .op-y = -16 + 22 = 6 ✓. The curve's tail at SVG-y=2 ends up at
+     .op-y = -14, well above the pill so the word reads above it. */
+  top: -16px;
+  color: var(--color-text-warning);
   opacity: 0.85;
+  pointer-events: none;
 }
+.modArrowIn { left: -7px; }
+.modArrowOut { right: -7px; }
 
 /* Build mode — the panel now renders a real interactive Outline. We only
    need to skin the pill that lands inside a branch (slotFilled) and the
