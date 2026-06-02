@@ -64,6 +64,20 @@ function isIrregular(t: Tree | undefined): boolean {
   return Math.max(...sizes) - Math.min(...sizes) >= 2;
 }
 
+/** Branches sit at different path depths — e.g. `{0}` next to `{1;0}`,
+ *  or `{0;0}` next to `{0;1;0}`. Real-world Grasshopper trees are full
+ *  of these shapes and they require the user to reason path-by-path
+ *  instead of leaning on a uniform "everything-is-at-depth-N" mental
+ *  model. Treated as a separate axis from item-count irregularity. */
+function hasMixedDepth(t: Tree | undefined): boolean {
+  if (!t) return false;
+  const paths = Object.keys(t);
+  if (paths.length < 2) return false;
+  const depths = new Set<number>();
+  for (const p of paths) depths.add((p.match(/;/g) || []).length + 1);
+  return depths.size > 1;
+}
+
 function modifierPoints(graph: NodeGraphConfig | undefined): number {
   if (!graph) return 0;
   let p = 0;
@@ -101,6 +115,11 @@ export function computeCardDifficulty(eff: Lesson): LevelId {
   if (depth >= 2) points += 1;
   if (depth >= 3) points += 1;
   if (isIrregular(tree)) points += 1;
+  // Mixed branch depths are a separate axis from per-branch item-count
+  // variance: a tree like `{0}` + `{1;0}` reads regular by item count but
+  // forces the user to track depth-mismatched paths, which is a real
+  // bump in difficulty.
+  if (hasMixedDepth(tree)) points += 1;
 
   // Pin modifiers (graft/flatten on input or output pin)
   points += modifierPoints(eff.graph);

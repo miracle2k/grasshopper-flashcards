@@ -144,4 +144,26 @@ export const inputGens = {
     ];
     return fillPathTemplate(templates[randInt(0, templates.length - 1)], 1, 2, false);
   },
+
+  /**
+   * Trees where branches sit at DIFFERENT path depths — `{0}` alongside
+   * `{1;0}`, `{0;0}` alongside `{0;1;0}`, etc. Real Grasshopper trees
+   * routinely look like this (a merge of streams that arrived at
+   * different graft levels), but every other generator here returns
+   * uniform-depth shapes. Used by per-branch ops (Reverse, List Length,
+   * Cull) to force the user out of "everything sits at depth N" mental
+   * models. Difficulty classifier adds +1 for mixed depth on top of any
+   * existing branch-count and per-branch-depth penalties.
+   */
+  mixedDepthTree: (): Tree => {
+    const templates = [
+      ['{0}', '{1;0}', '{1;1}'],
+      ['{0}', '{1}', '{2;0}'],
+      ['{0;0}', '{1}'],
+      ['{0;0}', '{0;1}', '{1}'],
+      ['{0;0}', '{0;1;0}'],
+      ['{0;0;0}', '{1}', '{2;0}'],
+    ];
+    return fillPathTemplate(templates[randInt(0, templates.length - 1)], 1, 3, true);
+  },
 };

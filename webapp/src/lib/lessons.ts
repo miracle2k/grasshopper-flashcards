@@ -48,8 +48,13 @@ export const LESSONS: Lesson[] = [
     input: { '{0}': ['a', 'b'], '{1}': ['c', 'd', 'e'] },
     // Reverse is a per-branch operation, so the generator deliberately varies
     // the input TREE shape (root branches, nested branches, shared parents),
-    // not just the number of items on a single {0} branch.
-    generate: () => ({ input: inputGens.branchyList() }),
+    // not just the number of items on a single {0} branch. About a third of
+    // draws use a mixed-depth tree so the user encounters branches at
+    // different path depths — Reverse still treats each branch independently
+    // and the difficulty classifier adds +1 for the mixed-depth shape.
+    generate: () => ({
+      input: Math.random() < 0.35 ? inputGens.mixedDepthTree() : inputGens.branchyList(),
+    }),
     variants: [
       {
         label: 'Pick the result',
@@ -500,6 +505,9 @@ export const LESSONS: Lesson[] = [
         () => inputGens.multiBranchTree(null, 1, 3),
         () => inputGens.nestedMulti(),
         () => inputGens.graftedList(3, 4),
+        // Mixed-depth tree pushes the user to think about per-branch
+        // counting when branches live at different path depths.
+        () => inputGens.mixedDepthTree(),
       ];
       const input = builders[Math.floor(Math.random() * builders.length)]();
       return { input };
@@ -604,7 +612,8 @@ export const LESSONS: Lesson[] = [
       // NodeGraph computes pick-mode options from the cullEven op module.
       // TapItems needs `correctIndices` and `input`; we surface both so either
       // variant's mechanic finds what it needs after the merge in LessonCard.
-      const input = inputGens.branchyList();
+      const input =
+        Math.random() < 0.35 ? inputGens.mixedDepthTree() : inputGens.branchyList();
       const correctIndices: Record<string, number[]> = {};
       for (const [path, items] of Object.entries(input)) {
         correctIndices[path] = items.map((_, i) => i).filter((i) => i % 2 === 0);
