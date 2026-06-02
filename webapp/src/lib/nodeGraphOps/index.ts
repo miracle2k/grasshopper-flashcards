@@ -78,7 +78,7 @@ export function correctFb(graph: NodeGraphConfig): string {
     case 'list-length':
       return listLengthCorrectFb(graph);
     case 'reverse':
-      return reverseCorrectFb();
+      return reverseCorrectFb(graph);
     case 'flatten':
       return flattenCorrectFb();
     case 'trim':

@@ -1,6 +1,6 @@
 import type { Tree } from '../types';
 
-const ALPHABET = 'abcdefghijklmnop'.split('');
+const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('');
 
 export function randInt(min: number, max: number): number {
   return min + Math.floor(Math.random() * (max - min + 1));
@@ -17,6 +17,29 @@ export function shuffle<T>(arr: T[]): T[] {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+function fillPathTemplate(
+  paths: string[],
+  perBranchMin = 1,
+  perBranchMax = 3,
+  ensureMultiItemBranch = true,
+): Tree {
+  const counts = paths.map(() => randInt(perBranchMin, perBranchMax));
+  if (ensureMultiItemBranch && counts.every((n) => n < 2)) {
+    counts[randInt(0, counts.length - 1)] = 2;
+  }
+  const tree: Tree = {};
+  let idx = 0;
+  paths.forEach((path, branchIndex) => {
+    const items: string[] = [];
+    for (let i = 0; i < counts[branchIndex]; i++) {
+      items.push(ALPHABET[idx % ALPHABET.length]);
+      idx++;
+    }
+    tree[path] = items;
+  });
+  return tree;
 }
 
 /** Tree shapes commonly used by lesson generators. */
@@ -74,5 +97,51 @@ export const inputGens = {
     const tree: Tree = {};
     for (let i = 0; i < n; i++) tree[`{0;0;${i}}`] = [ALPHABET[i]];
     return tree;
+  },
+
+  /**
+   * Non-flat trees for per-branch item operations (Reverse, Cull, Shift).
+   * The path template changes each draw, and at least one branch has multiple
+   * items so item-order operations visibly do work.
+   */
+  branchyList: (): Tree => {
+    const templates = [
+      ['{0}', '{1}'],
+      ['{0}', '{1}', '{2}'],
+      ['{0;0}', '{0;1}', '{1;0}'],
+      ['{0;0}', '{0;1}', '{0;2}'],
+      ['{0;0;0}', '{0;0;1}', '{0;1;0}'],
+      ['{0;0}', '{1;0}', '{1;1}', '{2;0}'],
+    ];
+    return fillPathTemplate(templates[randInt(0, templates.length - 1)], 1, 3, true);
+  },
+
+  scrambledBranchyList: (): Tree => {
+    const tree = inputGens.branchyList();
+    let changed = false;
+    for (const [path, items] of Object.entries(tree)) {
+      if (items.length < 2) continue;
+      const scrambled = shuffle(items);
+      if (scrambled.join() === items.join()) scrambled.reverse();
+      tree[path] = scrambled;
+      if (scrambled.join() !== items.join()) changed = true;
+    }
+    if (!changed) {
+      const firstMulti = Object.keys(tree).find((path) => tree[path].length > 1);
+      if (firstMulti) tree[firstMulti] = [...tree[firstMulti]].reverse();
+    }
+    return tree;
+  },
+
+  /** Trees whose paths all have depth >= 2, with varied parent groupings. */
+  trimmableTree: (): Tree => {
+    const templates = [
+      ['{0;0}', '{0;1}', '{1;0}'],
+      ['{0;0}', '{1;0}', '{1;1}', '{2;0}'],
+      ['{0;0;0}', '{0;0;1}', '{0;1;0}'],
+      ['{0;0;0}', '{0;1;0}', '{1;0;0}'],
+      ['{2;0}', '{2;1}', '{3;0;0}'],
+    ];
+    return fillPathTemplate(templates[randInt(0, templates.length - 1)], 1, 2, false);
   },
 };

@@ -27,36 +27,87 @@ export const LESSONS: Lesson[] = [
     mechanic: 'node-graph',
     graph: { op: 'reverse' },
     mode: 'pick',
-    prompt: 'Reverse runs on this list. Pick the output.',
-    input: { '{0}': ['a', 'b', 'c', 'd'] },
-    // Static defaults preserved as the DEFAULT input-mode example; NodeGraph's
-    // per-op module computes the distractors when generate() supplies a random
-    // input.
-    options: [
-      { tree: { '{0}': ['d', 'c', 'b', 'a'] }, ok: true, fb: 'Yes — items flipped end-to-end, same branch.' },
-      {
-        tree: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'], '{0;3}': ['d'] },
-        ok: false,
-        fb: "That's a graft — splits one branch into many.",
-      },
-      { tree: { '{0}': ['a', 'b', 'c', 'd'] }, ok: false, fb: 'Reverse always changes order (unless it was a palindrome).' },
-    ],
-    generate: () => ({ input: inputGens.flatList(3, 5) }),
+    prompt: 'Reverse runs on this tree. Pick the output.',
+    input: { '{0}': ['a', 'b'], '{1}': ['c', 'd', 'e'] },
+    // Reverse is a per-branch operation, so the generator deliberately varies
+    // the input TREE shape (root branches, nested branches, shared parents),
+    // not just the number of items on a single {0} branch.
+    generate: () => ({ input: inputGens.branchyList() }),
     variants: [
       {
         label: 'Pick the result',
         mechanic: 'node-graph',
         graph: { op: 'reverse' },
         mode: 'pick',
-        prompt: 'Reverse runs on this list. Pick the output.',
+        prompt: 'Reverse runs on this tree. Pick the output.',
       },
       {
         label: 'Build the reverse',
         mechanic: 'node-graph',
         graph: { op: 'reverse' },
         mode: 'build',
-        prompt: 'Reverse runs on this list. Build the output: drop items into the output branch, last input first.',
-        hint: 'Reverse keeps one branch. The first item to drop is the LAST item in the input.',
+        prompt: 'Reverse runs on this tree. Build the output: keep the paths, reverse the items inside each branch.',
+        hint: 'Reverse works per branch: the branch paths stay put; only item order changes inside each branch.',
+      },
+      {
+        label: 'Flatten input · pick',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', inputMod: 'flatten' },
+        mode: 'pick',
+        prompt: 'The Reverse node has <strong>Flatten</strong> on its input pin. Pick the output.',
+      },
+      {
+        label: 'Flatten input · build',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', inputMod: 'flatten' },
+        mode: 'build',
+        prompt: 'The Reverse node flattens its input first. Build the single-branch reversed output.',
+        hint: 'Flatten first gathers every item to {0}; Reverse then flips that one long branch.',
+      },
+      {
+        label: 'Graft input · pick',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', inputMod: 'graft' },
+        mode: 'pick',
+        prompt: 'The Reverse node has <strong>Graft</strong> on its input pin. Pick the output.',
+      },
+      {
+        label: 'Graft input · build',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', inputMod: 'graft' },
+        mode: 'build',
+        prompt: 'The Reverse node grafts its input first. Build the output tree.',
+        hint: 'Graft first gives each item its own branch; Reverse has nothing to flip inside single-item branches.',
+      },
+      {
+        label: 'Flatten output · pick',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', outputMod: 'flatten' },
+        mode: 'pick',
+        prompt: 'The Reverse node has <strong>Flatten</strong> on its output pin. Pick the output.',
+      },
+      {
+        label: 'Flatten output · build',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', outputMod: 'flatten' },
+        mode: 'build',
+        prompt: 'Reverse runs per branch, then its output pin flattens the result. Build the output.',
+        hint: 'Reverse each branch first; then gather those reversed branches into one {0} branch.',
+      },
+      {
+        label: 'Graft output · pick',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', outputMod: 'graft' },
+        mode: 'pick',
+        prompt: 'The Reverse node has <strong>Graft</strong> on its output pin. Pick the output.',
+      },
+      {
+        label: 'Graft output · build',
+        mechanic: 'node-graph',
+        graph: { op: 'reverse', outputMod: 'graft' },
+        mode: 'build',
+        prompt: 'Reverse runs per branch, then its output pin grafts the result. Build the output.',
+        hint: 'Reverse items inside each branch first; then each output item gets its own child branch.',
       },
     ],
   },
@@ -363,7 +414,7 @@ export const LESSONS: Lesson[] = [
       { tree: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] }, ok: false, fb: 'Trim modifies the paths.' },
       { tree: { '{}': ['a', 'b', 'c'] }, ok: false, fb: "Trim leaves at least one digit; it doesn't produce empty paths." },
     ],
-    generate: () => ({ input: inputGens.graftedList(3, 5) }),
+    generate: () => ({ input: inputGens.trimmableTree() }),
   },
 
   // ---------- DEBUG ----------
@@ -383,7 +434,7 @@ export const LESSONS: Lesson[] = [
       Shift: "Shift just rotates; the order pattern wouldn't become alphabetical.",
       Graft: 'Graft changes the branch count, not the item order.',
     },
-    generate: genChooseNode({ inputGen: () => inputGens.scrambledList(3, 5), answer: 'sort' }),
+    generate: genChooseNode({ inputGen: () => inputGens.scrambledBranchyList(), answer: 'sort' }),
   },
   {
     id: 'L23',
@@ -401,7 +452,7 @@ export const LESSONS: Lesson[] = [
       Reverse: "Reverse flips the order end-to-end; this output isn't the input flipped.",
       Cull: 'Cull would remove items; the count is unchanged.',
     },
-    generate: genChooseNode({ inputGen: () => inputGens.flatList(3, 5), answer: 'shift' }),
+    generate: genChooseNode({ inputGen: () => inputGens.branchyList(), answer: 'shift' }),
   },
 
   // ---------- COUNT VARIATIONS ----------
@@ -519,19 +570,17 @@ export const LESSONS: Lesson[] = [
     // "(dynamic)" was a dev marker — the generator below already makes the
     // input vary; learners don't need to see the implementation detail.
     title: 'Cull alternates',
-    prompt: 'Cull with pattern <code>true,false</code> runs on this list. Pick the output.',
-    hint: 'true keeps, false drops — pattern repeats. Indices 0, 2, 4… are kept.',
+    prompt: 'Cull with pattern <code>true,false</code> runs on this tree. Pick the output.',
+    hint: 'The pattern restarts on each branch: index 0 survives, index 1 drops, index 2 survives…',
     generate: () => {
       // NodeGraph computes pick-mode options from the cullEven op module.
       // TapItems needs `correctIndices` and `input`; we surface both so either
       // variant's mechanic finds what it needs after the merge in LessonCard.
-      const alphabet = 'abcdefghijklmn'.split('');
-      const len = 4 + Math.floor(Math.random() * 4);
-      const items = alphabet.slice(0, len);
-      const input = { '{0}': items };
-      const correctIndices: Record<string, number[]> = {
-        '{0}': items.map((_, i) => i).filter((i) => i % 2 === 0),
-      };
+      const input = inputGens.branchyList();
+      const correctIndices: Record<string, number[]> = {};
+      for (const [path, items] of Object.entries(input)) {
+        correctIndices[path] = items.map((_, i) => i).filter((i) => i % 2 === 0);
+      }
       return { input, correctIndices };
     },
     variants: [
@@ -540,7 +589,7 @@ export const LESSONS: Lesson[] = [
         mechanic: 'node-graph',
         graph: { op: 'cullEven' },
         mode: 'pick',
-        prompt: 'Cull with pattern <code>true,false</code> runs on this list. Pick the output.',
+        prompt: 'Cull with pattern <code>true,false</code> runs on this tree. Pick the output.',
       },
       {
         // Build mode uses the canonical interactive Outline. The user
@@ -551,14 +600,14 @@ export const LESSONS: Lesson[] = [
         mechanic: 'node-graph',
         graph: { op: 'cullEven' },
         mode: 'build',
-        prompt: 'Cull with pattern <code>true,false</code> runs on this list. Build the output: drop the items that survive.',
+        prompt: 'Cull with pattern <code>true,false</code> runs on this tree. Build the output: drop the items that survive in each branch.',
       },
       {
         label: 'Tap survivors',
         mechanic: 'tap-items',
         prompt:
-          'Cull with pattern <code>true,false</code> runs on this list. Tap each item that survives, then press Check.',
-        hint: 'Even indices start at 0 — the first item always survives.',
+          'Cull with pattern <code>true,false</code> runs on this tree. Tap each item that survives in each branch, then press Check.',
+        hint: 'Even indices start at 0 on every branch — each branch’s first item survives.',
       },
     ],
   },

@@ -10,7 +10,7 @@
  */
 
 import type { SingleInputOpModule } from './types';
-import type { Tree, TreeOption } from '../../types';
+import type { NodeGraphConfig, PinModifier, Tree, TreeOption } from '../../types';
 import { NODES } from '../nodes';
 import { shuffle } from '../inputGens';
 
@@ -68,25 +68,60 @@ function graftDistractor(input: Tree): Tree {
   return NODES.graft(input);
 }
 
+function applyPinMod(tree: Tree, mod: PinModifier): Tree {
+  if (!mod) return tree;
+  if (mod === 'flatten') return NODES.flatten(tree);
+  return NODES.graft(tree);
+}
+
+function applyPinModMaybe(tree: Tree | null, mod: PinModifier): Tree | null {
+  return tree ? applyPinMod(tree, mod) : null;
+}
+
+function effectiveReverse(input: Tree, graph: NodeGraphConfig): { preInput: Tree; opOut: Tree; finalOut: Tree } {
+  const preInput = applyPinMod(input, graph.inputMod ?? null);
+  const opOut = NODES.reverse(preInput);
+  const finalOut = applyPinMod(opOut, graph.outputMod ?? null);
+  return { preInput, opOut, finalOut };
+}
+
 const FB = {
   correct:
     'Right. Reverse flips items end-to-end within each branch — the count and the path stay the same.',
+  flattenInputCorrect:
+    'Right. The input pin flattens first, so Reverse sees one long branch and flips that whole sequence.',
+  graftInputCorrect:
+    'Right. The input pin grafts first; each item is alone in its own branch, so Reverse has no within-branch order left to change.',
+  flattenOutputCorrect:
+    'Right. Reverse flips each branch first, then the output pin flattens those reversed branches into one branch.',
+  graftOutputCorrect:
+    'Right. Reverse flips each branch first, then the output pin grafts each resulting item into its own child branch.',
+  ignoredInputFlatten:
+    "That ignores the input pin's Flatten mark. Flatten happens before Reverse sees the data.",
+  ignoredInputGraft:
+    "That ignores the input pin's Graft mark. Graft happens before Reverse sees the data.",
+  ignoredOutputFlatten:
+    "That's the Reverse result before the output Flatten mark gathers it into one branch.",
+  ignoredOutputGraft:
+    "That's the Reverse result before the output Graft mark splits items into child branches.",
   graft:
-    "That's a graft — splits one branch into many. Reverse keeps the branch structure intact.",
+    "That's a graft — splits one branch into many. Reverse keeps the branch structure intact unless a Graft pin mark is present.",
   shift:
-    "That's a shift — only the last item moved to the front. Reverse flips the whole sequence end-to-end.",
+    "That's a shift — only the last item moved to the front. Reverse flips the whole sequence end-to-end within each branch.",
   branchOrder:
     "Reversed shape, wrong axis — that's the branch order flipped, not the items within each branch. Reverse acts inside each branch.",
   inputUnchanged:
-    "That's the input unchanged. Reverse always changes order (unless the sequence is a palindrome).",
+    "That's the input unchanged. Reverse always changes order unless every affected branch has only one item.",
 };
 
 export const reverseOp: SingleInputOpModule = {
   label: { full: 'Reverse', abbr: 'R' },
   transform: NODES.reverse,
-  genDistractors: (input, _graph, expected) => {
+  genDistractors: (input, graph, expected) => {
     const out: TreeOption[] = [];
     const seen: Tree[] = [expected];
+    const { preInput, opOut } = effectiveReverse(input, graph);
+    const outputMod = graph.outputMod ?? null;
     const push = (tree: Tree | null, fb: string) => {
       if (!tree) return;
       if (seen.some((s) => treeEqual(s, tree))) return;
@@ -94,24 +129,45 @@ export const reverseOp: SingleInputOpModule = {
       out.push({ tree, ok: false, fb });
     };
 
-    // Strongest misconception: confusing reverse with graft. Always offered.
-    push(graftDistractor(input), FB.graft);
+    // Pin-modifier misconceptions first: learners often perform Reverse but
+    // forget whether the F/G mark happens before or after the component.
+    if (graph.inputMod) {
+      const noInputMod = applyPinMod(NODES.reverse(input), outputMod);
+      push(
+        noInputMod,
+        graph.inputMod === 'flatten' ? FB.ignoredInputFlatten : FB.ignoredInputGraft,
+      );
+    }
+    if (outputMod) {
+      push(
+        opOut,
+        outputMod === 'flatten' ? FB.ignoredOutputFlatten : FB.ignoredOutputGraft,
+      );
+    }
 
-    // Shift confusion — only one item moved. Strong if items.length >= 2.
-    push(shiftLastToFront(input), FB.shift);
+    // Strong misconception: confusing Reverse with Graft, applied to the data
+    // as it reaches the component's input pin.
+    push(applyPinMod(graftDistractor(preInput), outputMod), FB.graft);
+
+    // Shift confusion — only one item moved inside each effective branch.
+    push(applyPinModMaybe(shiftLastToFront(preInput), outputMod), FB.shift);
 
     // Branch-order flip — meaningful only with multiple branches that have
     // a distinguishable order.
-    push(reverseBranchOrder(input), FB.branchOrder);
+    push(applyPinModMaybe(reverseBranchOrder(preInput), outputMod), FB.branchOrder);
 
     // Input unchanged — final fallback when all richer distractors collide
-    // (e.g. a palindromic single-item-per-branch input).
-    if (out.length < 2) push(input, FB.inputUnchanged);
+    // (e.g. single-item-per-branch after an input graft).
+    if (out.length < 2) push(applyPinMod(preInput, outputMod), FB.inputUnchanged);
 
     return shuffle(out);
   },
 };
 
-export function reverseCorrectFb(): string {
+export function reverseCorrectFb(graph?: NodeGraphConfig): string {
+  if (graph?.inputMod === 'flatten') return FB.flattenInputCorrect;
+  if (graph?.inputMod === 'graft') return FB.graftInputCorrect;
+  if (graph?.outputMod === 'flatten') return FB.flattenOutputCorrect;
+  if (graph?.outputMod === 'graft') return FB.graftOutputCorrect;
   return FB.correct;
 }
