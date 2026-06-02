@@ -758,4 +758,54 @@ export const LESSONS: Lesson[] = [
       },
     ],
   },
+
+  // ---------- GRAFT + SIMPLIFY → SEPARATE ROOT BRANCHES ----------
+  // Demonstrates the canonical combo that takes a single list and yields
+  // separate root branches without any nesting envelope: Graft creates
+  // {0;0}, {0;1}, {0;2}, then Simplify peels off the shared {0} prefix.
+  // The teaching distractor is the Graft-only output — most learners
+  // already know Graft and need to *see* why Simplify follows it to land
+  // at the multi-root shape they actually wanted.
+  {
+    id: 'L52',
+    tier: 2,
+    topic: 'graft',
+    mechanic: 'predict-output',
+    title: 'Graft + Simplify',
+    prompt: '<strong>Graft</strong> runs on this list, then <strong>Simplify</strong> runs on the result. Pick the output.',
+    input: { '{0}': ['a', 'b', 'c'] },
+    options: [
+      {
+        tree: { '{0}': ['a'], '{1}': ['b'], '{2}': ['c'] },
+        ok: true,
+        fb: 'Right — Graft makes one branch per item, then Simplify peels off the shared {0} prefix every branch carries, leaving each item on its own root branch.',
+      },
+      {
+        tree: { '{0;0}': ['a'], '{0;1}': ['b'], '{0;2}': ['c'] },
+        ok: false,
+        fb: "That's the Graft output before Simplify runs. Simplify strips the {0} prefix that's shared by every branch.",
+      },
+      {
+        tree: { '{0}': ['a', 'b', 'c'] },
+        ok: false,
+        fb: "That's the input unchanged. Graft splits items into separate branches.",
+      },
+    ],
+    generate: genPredict({
+      inputGen: () => inputGens.flatList(3, 5),
+      transform: (input) => NODES.simplify(NODES.graft(input)),
+      correctFb:
+        'Right — Graft makes one branch per item, then Simplify peels off the shared {0} prefix every branch carries, leaving each item on its own root branch.',
+      distractorFns: [
+        (input) => ({
+          tree: NODES.graft(input),
+          fb: "That's the Graft output before Simplify runs. Simplify strips the {0} prefix that's shared by every branch.",
+        }),
+        (input) => ({
+          tree: { '{0}': [...input['{0}']] },
+          fb: "That's the input unchanged. Graft splits items into separate branches.",
+        }),
+      ],
+    }),
+  },
 ];
