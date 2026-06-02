@@ -164,6 +164,7 @@ function renderMechanic(L: Lesson, onCorrect: () => void, onWrong: () => void) {
           input={L.input || {}}
           branches={L.branches || []}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       );
     case 'place-build':
@@ -173,6 +174,7 @@ function renderMechanic(L: Lesson, onCorrect: () => void, onWrong: () => void) {
           input={L.input || {}}
           goal={L.goal || 'graft'}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       );
     case 'tap-items':

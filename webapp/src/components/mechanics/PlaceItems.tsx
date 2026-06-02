@@ -10,7 +10,12 @@ type Props = {
   input: Tree;
   branches: PlaceBranch[];
   onCorrect: () => void;
+  /** Fired once per FAILED Check-button press so the difficulty system
+   *  records this card as a wrong attempt. */
+  onWrong?: () => void;
 };
+
+const REVEAL_AFTER_WRONG = 3;
 
 /**
  * place-items: the input tree's pills are draggable; drop them into the
@@ -27,7 +32,7 @@ type Props = {
 
 const INPUT_ZONE_CLASS = 'gh-input-zone';
 
-export default function PlaceItems({ prompt, input, branches, onCorrect }: Props) {
+export default function PlaceItems({ prompt, input, branches, onCorrect, onWrong }: Props) {
   // Source items, flattened in input order. Each is consumed exactly once.
   const sourceItems = useMemo(() => Object.values(input).flat(), [input]);
 
@@ -38,6 +43,7 @@ export default function PlaceItems({ prompt, input, branches, onCorrect }: Props
   });
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
+  const [wrongChecks, setWrongChecks] = useState(0);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hoverClass, setHoverClass] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -59,6 +65,8 @@ export default function PlaceItems({ prompt, input, branches, onCorrect }: Props
     return sourceItems.filter((it) => !allPlaced.has(it));
   }, [placed, sourceItems]);
 
+  // Silent-on-fail auto-check: success on match (lock + onCorrect).
+  // Wrong-attempt feedback comes only from the explicit Check button.
   const check = useCallback(
     (next: Record<string, string[]>, nextTray: string[]) => {
       if (nextTray.length > 0) {
@@ -77,14 +85,53 @@ export default function PlaceItems({ prompt, input, branches, onCorrect }: Props
         setFb({ kind: 'ok', text: 'Correct — every item lands in the branch its rule predicts.' });
         onCorrect();
       } else {
-        setFb({
-          kind: 'bad',
-          text: "All placed, but the arrangement doesn't match. Drag items back to the input and try again.",
-        });
+        // Stay quiet on automatic re-check; the Check button handles
+        // "not yet" feedback explicitly.
+        setFb(null);
       }
     },
     [branches, onCorrect],
   );
+
+  const allPlaced = tray.length === 0;
+
+  const onCheck = useCallback(() => {
+    if (locked) return;
+    let ok = true;
+    for (const b of branches) {
+      if (placed[b.path].join(',') !== b.expect.join(',')) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      setLocked(true);
+      setFb({ kind: 'ok', text: 'Correct — every item lands in the branch its rule predicts.' });
+      onCorrect();
+      return;
+    }
+    const next = wrongChecks + 1;
+    setWrongChecks(next);
+    onWrong?.();
+    if (next >= REVEAL_AFTER_WRONG) {
+      // Reveal: snap every item into the correct branch and lock.
+      const revealed: Record<string, string[]> = {};
+      for (const b of branches) revealed[b.path] = [...b.expect];
+      setPlaced(revealed);
+      setLocked(true);
+      setFb({
+        kind: 'bad',
+        text: "Out of tries — here's the correct arrangement.",
+      });
+      onCorrect();
+    } else {
+      const tries = REVEAL_AFTER_WRONG - next;
+      setFb({
+        kind: 'bad',
+        text: `Not quite — drag items back to the input and try again. (${tries} ${tries === 1 ? 'try' : 'tries'} left)`,
+      });
+    }
+  }, [branches, locked, onCorrect, onWrong, placed, wrongChecks]);
 
   // Track whether the drag is from a placed pill (so we can also support
   // drop-onto-input to return it). Tray-side pills don't need provenance —
@@ -225,6 +272,16 @@ export default function PlaceItems({ prompt, input, branches, onCorrect }: Props
               }
         }
       />
+      {!locked && (
+        <button
+          type="button"
+          className={s.checkBtn}
+          onClick={onCheck}
+          disabled={!allPlaced}
+        >
+          Check answer
+        </button>
+      )}
       <Feedback value={fb} />
     </div>
   );

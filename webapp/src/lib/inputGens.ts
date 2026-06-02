@@ -6,8 +6,9 @@ export function randInt(min: number, max: number): number {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
-export function randAlpha(n: number, startIdx = 0): string[] {
-  return ALPHABET.slice(startIdx, startIdx + n);
+export function randAlpha(n: number, startIdx = 0, prefix = ''): string[] {
+  const letters = ALPHABET.slice(startIdx, startIdx + n);
+  return prefix ? letters.map((c) => prefix + c) : letters;
 }
 
 export function shuffle<T>(arr: T[]): T[] {
@@ -44,7 +45,9 @@ function fillPathTemplate(
 
 /** Tree shapes commonly used by lesson generators. */
 export const inputGens = {
-  flatList: (min = 3, max = 6): Tree => ({ '{0}': randAlpha(randInt(min, max)) }),
+  flatList: (min = 3, max = 6, prefix = ''): Tree => ({
+    '{0}': randAlpha(randInt(min, max), 0, prefix),
+  }),
 
   scrambledList: (min = 3, max = 5): Tree => {
     let items: string[] = randAlpha(randInt(min, max));

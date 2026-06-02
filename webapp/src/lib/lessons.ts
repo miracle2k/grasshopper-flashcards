@@ -168,7 +168,10 @@ export const LESSONS: Lesson[] = [
       },
     ],
     generate: genPredict({
-      inputGen: () => inputGens.flatList(3, 5),
+      // Prefix items with 'pt ' so the abstraction lands more
+      // tangibly at L1 — "you have three points; graft puts each on its
+      // own branch" reads better than naked letters.
+      inputGen: () => inputGens.flatList(3, 5, 'pt '),
       transform: (input) => NODES.graft(input),
       correctFb: 'Right — graft gives each item its own new branch under {0}.',
       distractorFns: [
@@ -215,7 +218,9 @@ export const LESSONS: Lesson[] = [
       'Graft runs on this list. Drag each item into the branch where it lands after graft.',
     hint: 'Graft keeps order: the first item gets the first new path.',
     generate: () => {
-      const input = inputGens.flatList(2, 4);
+      // Tangible 'pt'-prefixed items match the L07 intro lesson and
+      // make the "drop each point into its own branch" framing land.
+      const input = inputGens.flatList(2, 4, 'pt ');
       const grafted = NODES.graft(input);
       const branches = Object.entries(grafted).map(([path, expect]) => ({ path, expect }));
       return { input, branches, goal: 'graft' as const };
@@ -717,9 +722,11 @@ export const LESSONS: Lesson[] = [
     title: 'Graft — three ways',
     reveal: { transform: 'graft' },
     generate: () => {
-      const alphabet = 'pqrstuvw'.split('');
+      // Pt-prefixed letters give a tangible "points being grafted"
+      // feel; matches the framing in the other intro graft lessons.
+      const alphabet = 'abcdefgh'.split('');
       const len = 3 + Math.floor(Math.random() * 3);
-      const items = alphabet.slice(0, len);
+      const items = alphabet.slice(0, len).map((c) => 'pt ' + c);
       const input = { '{0}': items };
       const correct = NODES.graft(input);
       const wrongIdentity = { '{0}': items };
@@ -792,7 +799,7 @@ export const LESSONS: Lesson[] = [
       },
     ],
     generate: genPredict({
-      inputGen: () => inputGens.flatList(3, 5),
+      inputGen: () => inputGens.flatList(3, 5, 'pt '),
       transform: (input) => NODES.simplify(NODES.graft(input)),
       correctFb:
         'Right — Graft makes one branch per item, then Simplify peels off the shared {0} prefix every branch carries, leaving each item on its own root branch.',

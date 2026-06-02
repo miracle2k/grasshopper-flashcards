@@ -11,7 +11,15 @@ type Props = {
   input: Tree;
   goal: PlaceBuildGoal;
   onCorrect: () => void;
+  /** Fired once per FAILED Check-button press so the difficulty system
+   *  records this card as a wrong attempt. Auto-success on a matching
+   *  tree does NOT fire onWrong. */
+  onWrong?: () => void;
 };
+
+/** After this many wrong Check presses, the mechanic reveals the
+ *  expected tree and resolves the card so the user can move on. */
+const REVEAL_AFTER_WRONG = 3;
 
 /**
  * place-build: the user constructs the output tree from scratch using the
@@ -79,7 +87,7 @@ function expectedTreeFor(goal: PlaceBuildGoal, input: Tree): Tree {
   return { '{0}': items };
 }
 
-export default function PlaceBuild({ prompt, input, goal, onCorrect }: Props) {
+export default function PlaceBuild({ prompt, input, goal, onCorrect, onWrong }: Props) {
   const labels = GOAL_FB[goal];
   const sourceItems = useMemo(() => Object.values(input).flat(), [input]);
   const expected = useMemo(() => expectedTreeFor(goal, input), [goal, input]);
@@ -90,6 +98,10 @@ export default function PlaceBuild({ prompt, input, goal, onCorrect }: Props) {
   const [built, setBuilt] = useState<Tree>({});
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
+  // Counts FAILED Check-button presses. Auto-success bypasses this. When
+  // it reaches REVEAL_AFTER_WRONG, the expected tree is shown and the
+  // card resolves so the user isn't stuck.
+  const [wrongChecks, setWrongChecks] = useState(0);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hoverClass, setHoverClass] = useState<string | null>(null);
   const [deleteZone, setDeleteZone] = useState({ active: false, over: false });
@@ -137,6 +149,10 @@ export default function PlaceBuild({ prompt, input, goal, onCorrect }: Props) {
     return m;
   }, [dropTargets]);
 
+  // Silent-on-fail auto-check: every gesture re-runs treeEqual; on a
+  // match we lock + congratulate + fire onCorrect (this is the "you got
+  // it right by tinkering" path). Anything else stays quiet — explicit
+  // wrong-attempt feedback comes from the Check button below.
   const checkComplete = useCallback(
     (next: Tree) => {
       const normalized = stripSyntheticAncestors(next);
@@ -146,21 +162,56 @@ export default function PlaceBuild({ prompt, input, goal, onCorrect }: Props) {
         onCorrect();
         return;
       }
-      // Only nag about order if every input pill has been placed; otherwise
-      // a partial build shouldn't be flagged "wrong" while the user is still
-      // working.
-      const allPlaced = sourceItems.every((it) => {
-        for (const items of Object.values(next)) if (items.includes(it)) return true;
-        return false;
-      });
-      if (allPlaced) {
-        setFb({ kind: 'bad', text: labels.orderFb });
-      } else {
-        setFb(null);
-      }
+      setFb(null);
     },
-    [expected, labels, onCorrect, sourceItems],
+    [expected, labels, onCorrect],
   );
+
+  // Explicit "Am I right?" check. Disabled until every input pill is
+  // placed somewhere — matching TapItems' button affordance. After
+  // REVEAL_AFTER_WRONG failed presses the expected tree is revealed and
+  // the card resolves (firstTry is already false via onWrong fires).
+  const allPlaced = useMemo(
+    () =>
+      sourceItems.every((it) => {
+        for (const items of Object.values(built)) if (items.includes(it)) return true;
+        return false;
+      }),
+    [built, sourceItems],
+  );
+
+  const onCheck = useCallback(() => {
+    if (locked) return;
+    const normalized = stripSyntheticAncestors(built);
+    if (treeEqual(normalized, expected)) {
+      setLocked(true);
+      setFb({ kind: 'ok', text: labels.successFb });
+      onCorrect();
+      return;
+    }
+    const next = wrongChecks + 1;
+    setWrongChecks(next);
+    onWrong?.();
+    if (next >= REVEAL_AFTER_WRONG) {
+      // Reveal: replace the user's work with the expected tree, lock
+      // the card, mark it solved so the standard "Next card" affordance
+      // surfaces. firstTry is already false from the prior onWrong calls.
+      setBuilt(expected);
+      setLocked(true);
+      setFb({
+        kind: 'bad',
+        text:
+          "Out of tries — here's the correct answer. " + labels.orderFb,
+      });
+      onCorrect();
+    } else {
+      const tries = REVEAL_AFTER_WRONG - next;
+      setFb({
+        kind: 'bad',
+        text: `Not quite — ${labels.orderFb} (${tries} ${tries === 1 ? 'try' : 'tries'} left)`,
+      });
+    }
+  }, [built, expected, labels, locked, onCorrect, onWrong, wrongChecks]);
 
   // Drag-source provenance — mirrors NodeGraph BuildVariant. Pointerdown on
   // an in-tree pill stashes its (path, index). On drop, the handler removes
@@ -333,6 +384,16 @@ export default function PlaceBuild({ prompt, input, goal, onCorrect }: Props) {
           </svg>
         </div>
       </div>
+      {!locked && (
+        <button
+          type="button"
+          className={s.checkBtn}
+          onClick={onCheck}
+          disabled={!allPlaced}
+        >
+          Check answer
+        </button>
+      )}
       <Feedback value={fb} />
     </div>
   );

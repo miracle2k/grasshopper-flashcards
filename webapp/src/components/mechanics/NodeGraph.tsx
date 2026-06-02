@@ -128,6 +128,7 @@ export default function NodeGraph({
           graph={graph}
           expected={expected}
           onCorrect={onCorrect}
+          onWrong={onWrong}
         />
       ) : (
         <PickVariant
@@ -539,7 +540,12 @@ type BuildProps = {
   graph: NodeGraphConfig;
   expected: Tree;
   onCorrect: () => void;
+  /** Fired once per FAILED Check-button press so the difficulty system
+   *  records this card as a wrong attempt. */
+  onWrong?: () => void;
 };
+
+const NG_REVEAL_AFTER_WRONG = 3;
 
 /**
  * Build mode — the user constructs the output tree from scratch using the
@@ -564,7 +570,7 @@ type BuildProps = {
  * lessons all use pick mode. The build UI consumes `trees[0]` for tray
  * derivation, which matches the legacy single-input path.
  */
-function BuildVariant({ trees, pins, graph, expected, onCorrect }: BuildProps) {
+function BuildVariant({ trees, pins, graph, expected, onCorrect, onWrong }: BuildProps) {
   const input = trees[0] ?? {};
   // Tray contents: depends on the op's domain.
   //  - List Length emits numeric counts → show a number palette {0..N}.
@@ -618,6 +624,7 @@ function BuildVariant({ trees, pins, graph, expected, onCorrect }: BuildProps) {
   const [built, setBuilt] = useState<Tree>({});
   const [fb, setFb] = useState<FeedbackState>(null);
   const [locked, setLocked] = useState(false);
+  const [wrongChecks, setWrongChecks] = useState(0);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hoverClass, setHoverClass] = useState<string | null>(null);
   const [deleteZone, setDeleteZone] = useState({ active: false, over: false });
@@ -659,6 +666,44 @@ function BuildVariant({ trees, pins, graph, expected, onCorrect }: BuildProps) {
     },
     [expected, graph, onCorrect],
   );
+
+  // True when the user has placed at least one pill anywhere — guards
+  // the Check button against "check empty tree" presses.
+  const hasAnyPill = useMemo(
+    () => Object.values(built).some((items) => items.length > 0),
+    [built],
+  );
+
+  const onCheck = useCallback(() => {
+    if (locked) return;
+    const normalized = stripSyntheticAncestors(built);
+    if (treeEqual(normalized, expected)) {
+      setLocked(true);
+      setFb({ kind: 'ok', text: correctFb(graph) });
+      onCorrect();
+      return;
+    }
+    const next = wrongChecks + 1;
+    setWrongChecks(next);
+    onWrong?.();
+    if (next >= NG_REVEAL_AFTER_WRONG) {
+      // Reveal: replace user's work with the expected tree, lock the
+      // card. firstTry is already false from the prior onWrong calls.
+      setBuilt(expected);
+      setLocked(true);
+      setFb({
+        kind: 'bad',
+        text: "Out of tries — here's the correct output.",
+      });
+      onCorrect();
+    } else {
+      const tries = NG_REVEAL_AFTER_WRONG - next;
+      setFb({
+        kind: 'bad',
+        text: `Not quite — keep adjusting. (${tries} ${tries === 1 ? 'try' : 'tries'} left)`,
+      });
+    }
+  }, [built, expected, graph, locked, onCorrect, onWrong, wrongChecks]);
 
   // Drag source provenance: if `srcPath` is set, the dragged pill came from
   // an existing branch (and an index inside it). When the drop resolves we
@@ -829,6 +874,16 @@ function BuildVariant({ trees, pins, graph, expected, onCorrect }: BuildProps) {
           </span>
         ))}
       </div>
+      {!locked && (
+        <button
+          type="button"
+          className={ms.checkBtn}
+          onClick={onCheck}
+          disabled={!hasAnyPill}
+        >
+          Check answer
+        </button>
+      )}
       <Feedback value={fb} />
     </div>
   );
