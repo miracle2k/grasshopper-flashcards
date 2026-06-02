@@ -103,6 +103,13 @@ export default function LessonCard({ lesson, variantIndex, payload, onResolve }:
     <div className={s.card}>
       <div className={s.head}>
         <div className={s.title}>{eff.title}</div>
+        <span
+          className={s.difficulty}
+          title={`Difficulty ${level} — sum of lesson tier, tree shape, pin modifiers, and answer style`}
+          aria-label={`Difficulty level ${level}`}
+        >
+          {level}
+        </span>
       </div>
       {renderMechanic(eff, handleCorrect, handleWrong)}
     </div>
