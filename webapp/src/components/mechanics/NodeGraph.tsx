@@ -391,18 +391,20 @@ function PinModAnnotation({ mod, side }: { mod: PinModifier; side: 'in' | 'out' 
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        {/* Two curves and an arrowhead. Input side: the word sits OUTSIDE
-            the pill on the left, so the curve enters at upper-left of the
-            SVG and the arrowhead lands at lower-right. Output side mirrors. */}
+        {/* Two curves and an arrowhead, aligned to the curve's tangent at
+            the tip rather than always opening straight up — so the arrow
+            reads as a natural continuation of the curve.
+            Input side: curve heads down-right; arrowhead opens upper-left.
+            Output side: curve heads down-left; arrowhead opens upper-right. */}
         {side === 'in' ? (
           <>
             <path d="M 8 2 C 14 4, 22 8, 30 22" />
-            <path d="M 25 18 L 30 22 L 35 17" />
+            <path d="M 30 17 L 30 22 L 26 19" />
           </>
         ) : (
           <>
             <path d="M 36 2 C 30 4, 22 8, 14 22" />
-            <path d="M 9 17 L 14 22 L 19 18" />
+            <path d="M 14 17 L 14 22 L 18 19" />
           </>
         )}
       </svg>
