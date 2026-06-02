@@ -1,6 +1,6 @@
 import s from './TabBar.module.css';
 
-export type TabId = 'quiz' | 'sandbox';
+export type TabId = 'quiz' | 'sandbox' | 'settings';
 
 type Props = {
   active: TabId;
@@ -39,6 +39,34 @@ const IconSandbox = ({ active }: { active: boolean }) => (
   </svg>
 );
 
+// SF Symbols-ish gear icon. Concentric circle + teeth as 8 short radial
+// segments. Lightweight stroke pass — fillOpacity bumps a hair on active
+// for visual weight without breaking the line-icon look of the other tabs.
+const IconSettings = ({ active }: { active: boolean }) => (
+  <svg
+    viewBox="0 0 28 28"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={active ? 2.0 : 1.65}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="14" cy="14" r="3.6" fill="currentColor" fillOpacity={active ? 0.12 : 0.05} />
+    <circle cx="14" cy="14" r="6.6" />
+    {/* Eight teeth as radial line segments. */}
+    {Array.from({ length: 8 }).map((_, i) => {
+      const a = (i * Math.PI) / 4;
+      const r1 = 7.6, r2 = 10.3;
+      const x1 = 14 + r1 * Math.cos(a);
+      const y1 = 14 + r1 * Math.sin(a);
+      const x2 = 14 + r2 * Math.cos(a);
+      const y2 = 14 + r2 * Math.sin(a);
+      return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} />;
+    })}
+  </svg>
+);
+
 export default function TabBar({ active, onChange }: Props) {
   return (
     <nav className={s.tabbar} aria-label="Primary">
@@ -57,6 +85,14 @@ export default function TabBar({ active, onChange }: Props) {
       >
         <IconSandbox active={active === 'sandbox'} />
         <span>Sandbox</span>
+      </button>
+      <button
+        className={s.tab + (active === 'settings' ? ' ' + s.active : '')}
+        onClick={() => onChange('settings')}
+        aria-current={active === 'settings' ? 'page' : undefined}
+      >
+        <IconSettings active={active === 'settings'} />
+        <span>Settings</span>
       </button>
     </nav>
   );

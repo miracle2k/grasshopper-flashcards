@@ -8,6 +8,7 @@ import PlaceItems from './mechanics/PlaceItems';
 import PlaceBuild from './mechanics/PlaceBuild';
 import TapItems from './mechanics/TapItems';
 import NodeGraph from './mechanics/NodeGraph';
+import { allowedVariantIndices, useAnswerModes } from '../lib/answerModes';
 
 type Props = {
   lesson: Lesson;
@@ -27,12 +28,23 @@ type Props = {
  * if there's no generator we fall back to the hand-picked example.
  */
 export default function LessonCard({ lesson, variantIndex, onCorrect }: Props) {
+  const modes = useAnswerModes();
+
   // Pick a variant: random per mount unless caller pinned one.
+  // Filter by the user's enabled answer modes — if both pick and build
+  // are on, all variants are eligible. Sentinel -1 means "use the base
+  // lesson with no variant override".
   const [chosenVariant] = useState(() => {
     if (variantIndex !== undefined) return variantIndex;
-    const v = lesson.variants;
-    if (!v || v.length === 0) return -1;
-    return Math.floor(Math.random() * v.length);
+    const allowed = allowedVariantIndices(lesson, modes);
+    if (allowed.length === 0) return -1;
+    // The helper returns [-1] when the base lesson is what the user
+    // should see; pass that through directly.
+    if (allowed.length === 1 && allowed[0] === -1) return -1;
+    // Drop any -1 sentinel mixed in with real indices (shouldn't happen
+    // since the helper only emits -1 when there are no variants).
+    const realIndices = allowed.filter((i) => i >= 0);
+    return realIndices[Math.floor(Math.random() * realIndices.length)];
   });
 
   // Memoise the generator output for this card-mount.

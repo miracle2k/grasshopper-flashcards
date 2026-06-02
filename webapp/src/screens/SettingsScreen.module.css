@@ -1,0 +1,133 @@
+/* Settings tab — iOS grouped-table aesthetic: a translucent "card"
+   per section, rounded corners on desktop, edge-to-edge with hairlines
+   on phone widths. Toggle rows tap anywhere on the row, not just the
+   switch — matches iOS Settings behaviour. */
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 16px 24px;
+  max-width: 560px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.intro {
+  margin: 0 4px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.groupLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-tertiary);
+  padding: 0 4px;
+}
+
+.groupFooter {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  padding: 0 4px;
+  line-height: 1.4;
+}
+
+.section {
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--color-border-secondary);
+}
+
+/* Promote to a proper card on wider viewports — mirror the rule
+   LessonCard uses so the look stays consistent across screens. */
+@media (min-width: 561px) {
+  .section {
+    border: 1px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-lg);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 120ms ease;
+  outline: none;
+}
+.row:not(:last-child) {
+  border-bottom: 1px solid var(--color-border-tertiary);
+}
+.row:active {
+  background: var(--color-background-secondary);
+}
+.row:focus-visible {
+  background: var(--color-background-info);
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+.rowLabel {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+.rowSub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--color-text-tertiary);
+  line-height: 1.35;
+}
+
+/* iOS-style switch — pill track + sliding thumb. systemBlue for "on",
+   neutral grey for "off". 51 × 31 pt is the platform default. */
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-quaternary) 50%, transparent);
+  transition: background 200ms ease;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 999px;
+}
+.switchOn {
+  background: var(--color-tabbar-active);
+}
+.switchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: transform 220ms cubic-bezier(.2, .8, .2, 1);
+}
+.switchOn .switchThumb {
+  transform: translateX(20px);
+}
