@@ -14,25 +14,24 @@ import s from './Outline.module.css';
  *
  * When `interactive` is omitted the component is the pure renderer it has
  * always been; when present the parent passes `tree` + `onTreeChange`, and
- * Outline turns each row's path label into a drag affordance and each row
- * body into a swipe-to-delete surface.
+ * Outline turns each row's path label into a drag affordance for reorder,
+ * indent/outdent, and optional drag-to-delete.
  *
- * Design choice: there is no visible grip icon and no × button. The path
- * label IS the reorder/indent handle (cursor: grab), and a left-swipe on
- * the row body reveals an iOS-style red delete action. Add-new is a quiet
- * `+` footer.
- *
- * Single-tap delete on the revealed action — no confirmation modal. The
- * user can always re-add via `+`, and a confirm step would add friction
- * to a learning interaction where rapid build-up and tear-down is the
- * whole point.
+ * Design choice: there is no visible grip icon and no per-row × button.
+ * The path label IS the reorder/indent handle (cursor: grab). When
+ * deletion is enabled, dragging that handle over the parent canvas' trash
+ * target removes the whole branch/subtree. Add-new is a quiet `+` footer.
  */
 export type OutlineInteractive = {
   onTreeChange: (next: Tree) => void;
   /** Path-label drag to swap row positions / change indent. */
   allowReorder?: boolean;
-  /** Swipe-left-to-delete on the row body; also delete via drag-far-left. */
+  /** Drag the path-label handle to an external delete target. */
   allowDelete?: boolean;
+  /** CSS selector for the external delete drop zone. */
+  deleteZoneSelector?: string;
+  /** Lets the parent show/highlight the external delete target while dragging. */
+  onDeleteZoneDrag?: (state: { active: boolean; over: boolean }) => void;
   /** Render a quiet `+` footer that appends an empty root branch. */
   allowAddBranch?: boolean;
 };
@@ -114,10 +113,8 @@ function normalisePaths(entries: Array<[number[], string[]]>): Tree {
  * Delete the branch (and any descendants) at `path`.
  *
  * Descendants of a deleted folder vanish along with it — a clean "remove
- * this subtree" semantic. If the deletion would empty the tree, we leave
- * a single empty stub branch so the visual layout doesn't collapse to
- * nothing (the user still has the `+` footer, but the stub keeps the
- * panel from looking broken between deletions).
+ * this subtree" semantic. If the deletion empties the tree, we return the
+ * real empty tree; the `+` footer remains available to start again.
  */
 function deleteAtPath(tree: Tree, path: string): Tree {
   const target = parsePath(path);
@@ -129,7 +126,7 @@ function deleteAtPath(tree: Tree, path: string): Tree {
     if (isAncestorPath(target, parts)) continue;
     survivors.push([parts, items]);
   }
-  if (survivors.length === 0) return { [fmtPath([0])]: [] };
+  if (survivors.length === 0) return {};
   return normalisePaths(survivors);
 }
 
@@ -293,9 +290,12 @@ function promoteAtPath(tree: Tree, path: string): Tree | null {
 
 /** Visual constants for the gesture system. */
 const INDENT_STEP = 20; // px per nesting level
-const SWIPE_REVEAL = 80; // px width of revealed delete action
-const SWIPE_COMMIT = 28; // px past which we snap to fully-revealed
 const DRAG_THRESHOLD = 4; // px before we consider a gesture started
+
+function pointHitsSelector(x: number, y: number, selector?: string): boolean {
+  if (!selector) return false;
+  return document.elementsFromPoint(x, y).some((el) => !!(el as HTMLElement).closest(selector));
+}
 
 const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
   {
@@ -326,6 +326,7 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
     dy: number;
     moved: boolean;
     hoverPath: string | null;
+    overDeleteZone: boolean;
   };
   const pathDragRef = useRef<PathDragState | null>(null);
   const [pathDrag, setPathDrag] = useState<{
@@ -334,29 +335,14 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
     dy: number;
     hoverPath: string | null;
     indentDelta: number;
+    overDeleteZone: boolean;
   } | null>(null);
-
-  // ---- Swipe-to-delete on row body ---------------------------------------
-  // Tracked per row. Only one row can be in "swiped" state at a time —
-  // tapping/swiping another row collapses the previous.
-  const [swipedPath, setSwipedPath] = useState<string | null>(null);
-  const [swipeOffset, setSwipeOffset] = useState<number>(0);
-  type SwipeState = {
-    path: string;
-    pointerId: number;
-    startX: number;
-    startY: number;
-    dx: number;
-    captured: boolean;
-    target: HTMLElement;
-  };
-  const swipeRef = useRef<SwipeState | null>(null);
 
   // ---- Path-label drag handlers ------------------------------------------
 
   const handlePathDown = useCallback(
     (e: React.PointerEvent<HTMLElement>, path: string) => {
-      if (!interactive?.allowReorder) return;
+      if (!interactive?.allowReorder && !interactive?.allowDelete) return;
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
@@ -370,10 +356,11 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
         dy: 0,
         moved: false,
         hoverPath: null,
+        overDeleteZone: false,
       };
-      // Collapse any swiped row when a new gesture starts.
-      setSwipedPath(null);
-      setSwipeOffset(0);
+      if (interactive.allowDelete) {
+        interactive.onDeleteZoneDrag?.({ active: true, over: false });
+      }
     },
     [interactive],
   );
@@ -403,6 +390,15 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
       break;
     }
     drag.hoverPath = hoverPath;
+    drag.overDeleteZone = pointHitsSelector(
+      e.clientX,
+      e.clientY,
+      interactive?.allowDelete ? interactive.deleteZoneSelector : undefined,
+    );
+    interactive?.onDeleteZoneDrag?.({
+      active: !!interactive.allowDelete,
+      over: drag.overDeleteZone,
+    });
     const indentDelta = Math.trunc(dx / INDENT_STEP);
     setPathDrag({
       path: drag.path,
@@ -410,23 +406,34 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
       dy,
       hoverPath: drag.hoverPath,
       indentDelta,
+      overDeleteZone: drag.overDeleteZone,
     });
-  }, []);
+  }, [interactive]);
+
+  const finishDeleteZoneDrag = useCallback(() => {
+    interactive?.onDeleteZoneDrag?.({ active: false, over: false });
+  }, [interactive]);
 
   const handlePathUp = useCallback(() => {
     const drag = pathDragRef.current;
     pathDragRef.current = null;
     setPathDrag(null);
+    finishDeleteZoneDrag();
     if (!drag || !interactive) return;
     if (!drag.moved) return;
+
+    // Delete wins over reorder/indent when the pointer is released on the
+    // canvas trash target. This keeps destructive action deliberate: drag
+    // the branch handle to the visible target, then release.
+    if (interactive.allowDelete && drag.overDeleteZone) {
+      interactive.onTreeChange(deleteAtPath(tree, drag.path));
+      return;
+    }
+    if (!interactive.allowReorder) return;
 
     const horiz = Math.abs(drag.dx);
     const vert = Math.abs(drag.dy);
     const indentDelta = Math.trunc(drag.dx / INDENT_STEP);
-
-    // (Removed: drag-far-left → delete. Too easy to delete by accident when
-    // promoting a deep branch all the way out. Delete is now exclusively the
-    // swipe-left-on-the-row-body gesture.)
 
     // Horizontal dominant → indent change.
     if (horiz > vert && Math.abs(indentDelta) >= 1) {
@@ -448,110 +455,13 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
     }
     // No commit — snap back animation happens automatically because
     // pathDrag is cleared.
-  }, [interactive, tree]);
+  }, [finishDeleteZoneDrag, interactive, tree]);
 
   const handlePathCancel = useCallback(() => {
     pathDragRef.current = null;
     setPathDrag(null);
-  }, []);
-
-  // ---- Swipe-to-delete handlers ------------------------------------------
-
-  const handleBodyDown = useCallback(
-    (e: React.PointerEvent<HTMLElement>, path: string) => {
-      if (!interactive?.allowDelete) return;
-      if (e.button !== undefined && e.button !== 0) return;
-      // Don't start a swipe if the user is interacting with a pill or
-      // anything explicitly marked as ungrabbable (e.g. inline drop slots).
-      const tgt = e.target as HTMLElement;
-      if (tgt.closest('[data-no-swipe]') || tgt.closest('.gh-pill')) return;
-      swipeRef.current = {
-        path,
-        pointerId: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        dx: 0,
-        captured: false,
-        target: e.currentTarget as HTMLElement,
-      };
-    },
-    [interactive],
-  );
-
-  const handleBodyMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
-    const sw = swipeRef.current;
-    if (!sw) return;
-    const dx = e.clientX - sw.startX;
-    const dy = e.clientY - sw.startY;
-    // Only commit to a horizontal swipe gesture once horizontal motion
-    // dominates and crosses the threshold. This way a vertical scroll
-    // attempt (even on a row body) isn't hijacked.
-    if (!sw.captured) {
-      if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
-      if (Math.abs(dx) <= Math.abs(dy)) {
-        // Vertical scroll intent — abandon the swipe.
-        swipeRef.current = null;
-        return;
-      }
-      sw.captured = true;
-      try {
-        sw.target.setPointerCapture(sw.pointerId);
-      } catch {
-        // setPointerCapture can throw if the element no longer hosts the
-        // pointer; safe to ignore — we just fall back to bubbling events.
-      }
-    }
-    sw.dx = dx;
-    // Clamp: only left-swipe reveals; rightward past 0 closes any open row.
-    let off = Math.max(-SWIPE_REVEAL - 12, Math.min(0, dx));
-    // If a different row was previously swiped open, opening THIS row
-    // collapses it (the visual update happens via swipedPath state).
-    if (swipedPath && swipedPath !== sw.path && dx < -DRAG_THRESHOLD) {
-      setSwipedPath(null);
-    }
-    setSwipedPath(sw.path);
-    setSwipeOffset(off);
-  }, [swipedPath]);
-
-  const handleBodyUp = useCallback(() => {
-    const sw = swipeRef.current;
-    swipeRef.current = null;
-    if (!sw) return;
-    if (!sw.captured) return;
-    if (sw.dx < -SWIPE_COMMIT) {
-      // Snap to fully revealed.
-      setSwipedPath(sw.path);
-      setSwipeOffset(-SWIPE_REVEAL);
-    } else {
-      // Snap back closed.
-      setSwipedPath(null);
-      setSwipeOffset(0);
-    }
-  }, []);
-
-  const handleBodyCancel = useCallback(() => {
-    swipeRef.current = null;
-    setSwipedPath(null);
-    setSwipeOffset(0);
-  }, []);
-
-  // (Removed: document-level pointerdown listener that auto-dismissed an
-  // open swipe row on tap-outside. It interacted badly with React's render
-  // timing — the listener could fire from the same gesture stack that just
-  // opened the row, snapping it shut immediately. Dismissal now happens
-  // explicitly: deleting via the action, swiping a DIFFERENT row, or
-  // starting a path-label drag. Swiping right on the still-open row past
-  // zero also closes it via handleBodyMove's clamp.)
-
-  const handleDeleteClick = useCallback(
-    (path: string) => {
-      if (!interactive?.allowDelete) return;
-      setSwipedPath(null);
-      setSwipeOffset(0);
-      interactive.onTreeChange(deleteAtPath(tree, path));
-    },
-    [interactive, tree],
-  );
+    finishDeleteZoneDrag();
+  }, [finishDeleteZoneDrag]);
 
   const handleAddBranch = useCallback(() => {
     if (!interactive?.allowAddBranch) return;
@@ -572,7 +482,6 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
       {rows.map(({ path, items, depth }) => {
         const hasItems = items && items.length > 0;
         const hasDrop = dropTargets && dropTargets[path];
-        const isSwiped = interactive && swipedPath === path;
         const isPathDragging = interactive && pathDrag && pathDrag.path === path;
         const isPathHover =
           interactive &&
@@ -600,26 +509,21 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
           ? pathDrag.dx - clampedIndentDelta * INDENT_STEP
           : 0;
         const pathDragDy = isPathDragging && pathDrag ? pathDrag.dy : 0;
-        const swipeDx = isSwiped ? swipeOffset : 0;
 
-        const transform =
-          isPathDragging
-            ? `translate(${pathDragDx}px, ${pathDragDy}px)`
-            : isSwiped
-              ? `translateX(${swipeDx}px)`
-              : undefined;
+        const transform = isPathDragging
+          ? `translate(${pathDragDx}px, ${pathDragDy}px)`
+          : undefined;
 
-        const transition =
-          isPathDragging || (swipeRef.current && swipeRef.current.path === path)
-            ? 'none'
-            : 'transform 200ms cubic-bezier(.2,.8,.2,1)';
+        const transition = isPathDragging
+          ? 'none'
+          : 'transform 200ms cubic-bezier(.2,.8,.2,1)';
 
         const pathLabelClass =
           'gh-path' +
-          (interactive?.allowReorder ? ' ' + s.pathDraggable : '') +
+          (interactive?.allowReorder || interactive?.allowDelete ? ' ' + s.pathDraggable : '') +
           (isPathDragging ? ' ' + s.pathDragging : '');
 
-        const pathLabelHandlers = interactive?.allowReorder
+        const pathLabelHandlers = interactive?.allowReorder || interactive?.allowDelete
           ? {
               onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
                 handlePathDown(e, path),
@@ -629,46 +533,12 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
             }
           : {};
 
-        // Row body handlers — only when delete is allowed and we're NOT
-        // dragging the path label (which uses its own pointer capture).
-        const bodyHandlers = interactive?.allowDelete
-          ? {
-              onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
-                handleBodyDown(e, path),
-              onPointerMove: handleBodyMove,
-              onPointerUp: handleBodyUp,
-              onPointerCancel: handleBodyCancel,
-            }
-          : {};
-
-        // The swipe-delete affordance behind the row content. Rendered
-        // absolutely on the right; revealed as the row slides left.
-        // We stop pointerdown propagation so a tap on the action doesn't
-        // bubble up and start a fresh swipe gesture on the row body.
-        const deleteAction = interactive?.allowDelete ? (
-          <button
-            type="button"
-            className={s.deleteAction}
-            aria-label={`Delete ${path}`}
-            data-no-swipe
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDeleteClick(path);
-            }}
-            tabIndex={isSwiped ? 0 : -1}
-          >
-            Delete
-          </button>
-        ) : null;
-
         const dropTargetSlot =
           style === 'inline' && hasDrop ? (
             <span
               className="gh-drop"
               data-drop-path={path}
               data-drop-id={dropTargets![path]}
-              data-no-swipe
             />
           ) : null;
 
@@ -692,7 +562,7 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
 
         // Folder row: the path label sits at the start, draggable when
         // interactive; the row body holds inline pills/drop slot (inline
-        // style) and is swipe-target when delete is enabled.
+        // style).
         const folderRow = (
           <div
             key={path + ':folder'}
@@ -704,8 +574,6 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
             }
             data-path={path}
             data-reorder-path={interactive?.allowReorder ? path : undefined}
-            data-swipe-path={interactive ? path : undefined}
-            data-swiped={isSwiped ? '1' : undefined}
             style={{
               paddingLeft: previewIndent * INDENT_STEP,
               transform,
@@ -713,9 +581,7 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
               zIndex: isPathDragging ? 5 : undefined,
               position: interactive ? 'relative' : undefined,
             }}
-            {...bodyHandlers}
           >
-            {deleteAction}
             <span className={pathLabelClass} {...pathLabelHandlers}>
               {FOLDER_ICON}
               <span>{path}</span>
@@ -734,7 +600,6 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
               key={path + ':items'}
               className="gh-row gh-row-items"
               data-path={path}
-              data-swipe-path={interactive ? path : undefined}
               style={{
                 paddingLeft: (previewIndent + 1) * INDENT_STEP,
                 transform,
@@ -762,7 +627,6 @@ const Outline = forwardRef<HTMLDivElement, OutlineProps>(function Outline(
                   className="gh-drop"
                   data-drop-path={path}
                   data-drop-id={dropTargets![path]}
-                  data-no-swipe
                 />
               )}
             </div>

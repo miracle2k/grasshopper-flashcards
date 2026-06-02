@@ -25,8 +25,8 @@ type Props = {
  * Mechanic:
  *   - Input outline above — pills are draggable. Drag one out, it disappears
  *     from the input (it's been placed).
- *   - Built tree below — interactive Outline with reorder / indent / delete
- *     gestures and a `+` footer to add empty branches. Drop input pills onto
+ *   - Built tree below — interactive Outline with reorder / indent and
+ *     drag-to-trash delete gestures, plus a `+` footer to add empty branches. Drop input pills onto
  *     a branch to fill it.
  *   - Drag an in-tree pill onto another branch to move it.
  *   - Drag an in-tree pill back onto the input outline to return it.
@@ -93,6 +93,12 @@ export default function PlaceBuild({ prompt, input, goal, hint, onCorrect }: Pro
   const [locked, setLocked] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hoverClass, setHoverClass] = useState<string | null>(null);
+  const [deleteZone, setDeleteZone] = useState({ active: false, over: false });
+  const updateDeleteZone = useCallback((next: { active: boolean; over: boolean }) => {
+    setDeleteZone((prev) =>
+      prev.active === next.active && prev.over === next.over ? prev : next,
+    );
+  }, []);
   const cardRef = useRef<HTMLDivElement>(null);
 
   // Flatten the built tree's items so we can compute "what's still in input"
@@ -228,7 +234,7 @@ export default function PlaceBuild({ prompt, input, goal, hint, onCorrect }: Pro
     }
   }, [hoverId, hoverClass]);
 
-  // Path-label edits (reorder / indent / delete via swipe) can also reach the
+  // Path-label edits (reorder / indent / drag-to-trash delete) can also reach the
   // expected tree on their own; revalidate after each tree mutation so success
   // fires for those gestures too.
   const onTreeChange = useCallback(
@@ -279,35 +285,55 @@ export default function PlaceBuild({ prompt, input, goal, hint, onCorrect }: Pro
       </div>
       <div className={s.arrowDown}>↓</div>
       <div className={s.sectionLabel}>{labels.sectionLabel}</div>
-      <Outline
-        tree={built}
-        dropTargets={dropTargets}
-        pillProps={(path, item, index) =>
-          locked
-            ? {}
-            : {
-                className: 'gh-pill drag',
-                'data-drop-id': dropTargets[path],
-                'data-drop-path': path,
-                'data-no-swipe': true,
-                onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
-                  onTreePillPointerDown(e, item, path, index),
-                onPointerMove: drag.onPointerMove,
-                onPointerUp: drag.onPointerUp,
-                onPointerCancel: drag.onPointerCancel,
-              }
-        }
-        interactive={
-          locked
-            ? undefined
-            : {
-                onTreeChange,
-                allowAddBranch: true,
-                allowDelete: true,
-                allowReorder: true,
-              }
-        }
-      />
+      <div className={s.buildOutputWrap}>
+        <Outline
+          tree={built}
+          dropTargets={dropTargets}
+          pillProps={(path, item, index) =>
+            locked
+              ? {}
+              : {
+                  className: 'gh-pill drag',
+                  'data-drop-id': dropTargets[path],
+                  'data-drop-path': path,
+                  onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
+                    onTreePillPointerDown(e, item, path, index),
+                  onPointerMove: drag.onPointerMove,
+                  onPointerUp: drag.onPointerUp,
+                  onPointerCancel: drag.onPointerCancel,
+                }
+          }
+          interactive={
+            locked
+              ? undefined
+              : {
+                  onTreeChange,
+                  allowAddBranch: true,
+                  allowDelete: true,
+                  allowReorder: true,
+                  deleteZoneSelector: '[data-placebuild-delete-zone="1"]',
+                  onDeleteZoneDrag: updateDeleteZone,
+                }
+          }
+        />
+        <div
+          className={
+            s.buildDeleteZone +
+            (deleteZone.active ? ' ' + s.buildDeleteZoneActive : '') +
+            (deleteZone.over ? ' ' + s.buildDeleteZoneOver : '')
+          }
+          data-placebuild-delete-zone="1"
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 7h16" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+            <path d="M6 7l1 13h10l1-13" />
+            <path d="M9 7V4h6v3" />
+          </svg>
+        </div>
+      </div>
       {hint && <div className={s.hint}>Hint — {hint}</div>}
       <Feedback value={fb} />
     </div>

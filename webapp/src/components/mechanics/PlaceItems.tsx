@@ -218,7 +218,6 @@ export default function PlaceItems({ prompt, input, branches, hint, onCorrect }:
             ? {}
             : {
                 className: 'gh-pill drag',
-                'data-no-swipe': true,
                 onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
                   onTargetPillPointerDown(e, item),
                 onPointerMove: drag.onPointerMove,

@@ -43,6 +43,45 @@
   filter: drop-shadow(0 0.5px 0 var(--color-surface));
 }
 
+.deleteZone {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--color-text-danger) 46%, transparent);
+  background: color-mix(in srgb, var(--color-background-danger) 88%, transparent);
+  color: var(--color-text-danger);
+  opacity: 0;
+  transform: translateY(8px) scale(0.9);
+  pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    transform 180ms cubic-bezier(.2,.8,.2,1),
+    background 120ms ease,
+    border-color 120ms ease;
+  z-index: 12;
+}
+.deleteZone svg {
+  width: 21px;
+  height: 21px;
+}
+.deleteZoneActive {
+  opacity: 0.92;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.deleteZoneOver {
+  opacity: 1;
+  background: var(--color-text-danger);
+  border-color: var(--color-text-danger);
+  color: var(--color-surface);
+  transform: translateY(0) scale(1.08);
+}
+
 /* Generic node frame — source + panel share this look. Rounded-rect with a
    thin border and a separate header strip; reads as a Grasshopper component
    without copying GH's full chrome. */
@@ -243,7 +282,7 @@
 }
 .modAnnotation {
   position: absolute;
-  top: -30px;
+  top: -20px;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -257,15 +296,13 @@
   transform: rotate(3deg);
 }
 .modAnnotationIn {
-  /* Anchor the annotation's RIGHT edge near the badge's centre. The
-     badge sits at left:12px (pill padding) and is 22px wide, so its
-     centre is 23px from the pill's left edge. The SVG arrow's tip is
-     ~14 px from the annotation's left edge, so offsetting left:-26px
-     places the tip on the badge. */
-  left: -26px;
+  /* Badge centre is ~23px from the pill edge. With the handwritten word
+     widening the annotation box, a small positive inset puts the SVG
+     arrowhead directly over the arrow glyph instead of the input pin. */
+  left: 5px;
 }
 .modAnnotationOut {
-  right: -26px;
+  right: 5px;
 }
 .modWord {
   font-family: 'Caveat', 'Bradley Hand', 'Comic Sans MS', cursive;
@@ -306,7 +343,13 @@
    tree (just the "+ branch" affordance) sits comfortably. */
 .panelBody:has(:global(.gh-outline)) {
   align-items: stretch;
+  justify-content: flex-start;
   text-align: left;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.panelBody:has(:global(.gh-outline)) :global(.gh-outline) {
+  width: 100%;
 }
 /* Applied imperatively to the dashed slot when the user just dropped a
    number that has no place in the expected tree. Subtle shake + danger

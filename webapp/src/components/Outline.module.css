@@ -8,24 +8,18 @@
 
 .host { display: block; }
 
-/* When the Outline is interactive we need each row to host a swipe-reveal
-   delete action sitting behind it on the right edge, and we want the row
-   itself to be a positioning context for that absolute child. We also
-   forbid the browser's native touch behaviour on these rows so a horizontal
-   swipe doesn't trigger page scroll mid-edit. */
+/* Interactive rows keep native vertical scrolling available, while the
+   path-label handle itself opts into touch-action:none for drag gestures. */
 .interactive :global(.gh-row) {
   touch-action: pan-y;
   background: transparent;
 }
 
-/* The base .gh-outline sets overflow-x: auto for long-path scenarios in
-   read-only views. In interactive mode, the swipe-to-delete gesture slides
-   row content horizontally, which would otherwise expose the row's right
-   edge and trigger an unwanted horizontal scrollbar on the outline. We
-   clip overflow horizontally (clip, not hidden, so the vertical lift
-   shadow during a path drag still bleeds upward freely). */
+/* The base .gh-outline sets overflow-x:auto for read-only long paths. In
+   edit mode the dragged row must be able to leave the panel and reach the
+   canvas trash target, so don't clip transformed rows to the outline box. */
 .interactive {
-  overflow-x: clip !important;
+  overflow: visible !important;
 }
 
 .row {
@@ -64,58 +58,12 @@
   background: var(--color-surface);
 }
 
-/* While a row is being path-dragged, hide its delete action entirely.
-   The action is rendered absolutely inside the row, so a row-level
-   transform drags the action with it; without this rule it would
-   look like the delete button is "attached" to the dragged row. The
-   delete reveal is *only* the swipe gesture's responsibility. */
-.rowDragging .deleteAction {
-  display: none;
-}
-
 /* When the user is mid-drag and hovers another branch (vertical swap
    target) we tint that row briefly. Subtle — same palette as the existing
    drop slot hover, not the danger tone of the delete action. */
 .dropTarget {
   background: var(--color-background-info) !important;
   border-radius: 6px;
-}
-
-/* Swipe-to-delete action — sits absolutely on the right edge of the row,
-   revealed as the row content slides left under the user's swipe. The
-   row content's own transform creates the reveal; this button is just
-   the bed underneath. */
-.deleteAction {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 80px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-text-danger);
-  color: var(--color-surface);
-  border: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  /* Sit behind the row content, only visible as the row slides off. */
-  z-index: 0;
-  /* Tighten the rounded edge so it matches the row's profile when
-     fully revealed at the row end. */
-  border-radius: 0 6px 6px 0;
-  transform: translateX(80px);
-  transition: transform 200ms cubic-bezier(.2,.8,.2,1);
-}
-/* When the row is in the swiped-open state, the row content carries a
-   `data-swiped="1"` attribute (set from JS) and the delete action slides
-   into view. We avoid keying off `style*="translateX"` so a path-drag
-   gesture (which also sets translate(...)) doesn't accidentally reveal
-   the delete action mid-drag. */
-:global(.gh-row)[data-swiped="1"] .deleteAction {
-  transform: translateX(0);
 }
 
 /* The "+" footer — quietly suggests the affordance without competing

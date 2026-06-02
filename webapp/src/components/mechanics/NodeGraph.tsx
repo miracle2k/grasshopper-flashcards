@@ -155,9 +155,11 @@ type CanvasProps = {
   graph: NodeGraphConfig;
   /** What to render inside the panel body. */
   panel: React.ReactNode;
+  /** Build-mode branch deletion target, shown while a branch handle is dragged. */
+  deleteZone?: { active: boolean; over: boolean };
 };
 
-function Canvas({ trees, pins, graph, panel }: CanvasProps) {
+function Canvas({ trees, pins, graph, panel, deleteZone }: CanvasProps) {
   // Live wire endpoints, computed from the rendered DOM so the SVG paths
   // stay pinned to the actual pin dots no matter how the outline grows.
   const stageRef = useRef<HTMLDivElement>(null);
@@ -287,6 +289,24 @@ function Canvas({ trees, pins, graph, panel }: CanvasProps) {
           <span className={s.nodeLabel}>Panel</span>
         </div>
         <div className={s.panelBody}>{panel}</div>
+      </div>
+
+      <div
+        className={
+          s.deleteZone +
+          (deleteZone?.active ? ' ' + s.deleteZoneActive : '') +
+          (deleteZone?.over ? ' ' + s.deleteZoneOver : '')
+        }
+        data-nodegraph-delete-zone="1"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 7h16" />
+          <path d="M10 11v6" />
+          <path d="M14 11v6" />
+          <path d="M6 7l1 13h10l1-13" />
+          <path d="M9 7V4h6v3" />
+        </svg>
       </div>
     </div>
   );
@@ -509,9 +529,7 @@ type BuildProps = {
  * Three gestures shape the tree:
  *   - drag the path label vertically → swap that subtree with the row
  *     under the cursor; drag horizontally → demote (right) or promote
- *     (left) one level of nesting; drag far-left → delete.
- *   - swipe-left on the row body → reveal a red Delete action; tap to
- *     remove the row (and any descendants).
+ *     (left) one level of nesting; drag to the canvas trash target → delete.
  *   - tap the `+` footer → append an empty root branch.
  *
  * The number tray below is a small palette of pills. Pills DO NOT deplete
@@ -583,6 +601,12 @@ function BuildVariant({ trees, pins, graph, expected, hint, onCorrect }: BuildPr
   const [locked, setLocked] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hoverClass, setHoverClass] = useState<string | null>(null);
+  const [deleteZone, setDeleteZone] = useState({ active: false, over: false });
+  const updateDeleteZone = useCallback((next: { active: boolean; over: boolean }) => {
+    setDeleteZone((prev) =>
+      prev.active === next.active && prev.over === next.over ? prev : next,
+    );
+  }, []);
   const cardRef = useRef<HTMLDivElement>(null);
 
   // Each branch is its own drop target — drops APPEND items to that branch.
@@ -746,7 +770,6 @@ function BuildVariant({ trees, pins, graph, expected, hint, onCorrect }: BuildPr
       pillProps={(path, item, index) => ({
         'data-drop-id': dropTargets[path],
         'data-drop-path': path,
-        'data-no-swipe': true,
         onPointerDown: (e: React.PointerEvent<HTMLElement>) =>
           onTreePillPointerDown(e, item, path, index),
         onPointerMove: drag.onPointerMove,
@@ -759,13 +782,15 @@ function BuildVariant({ trees, pins, graph, expected, hint, onCorrect }: BuildPr
         allowAddBranch: true,
         allowDelete: true,
         allowReorder: true,
+        deleteZoneSelector: '[data-nodegraph-delete-zone="1"]',
+        onDeleteZoneDrag: updateDeleteZone,
       }}
     />
   );
 
   return (
     <div ref={cardRef}>
-      <Canvas trees={trees} pins={pins} graph={graph} panel={panelBody} />
+      <Canvas trees={trees} pins={pins} graph={graph} panel={panelBody} deleteZone={deleteZone} />
       <div className={s.sectionLabel}>
         {isNumericOp
           ? 'Shape the tree, then drop counts into each branch'
